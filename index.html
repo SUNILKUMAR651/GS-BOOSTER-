@@ -142,14 +142,106 @@
           <span class="sm:hidden">Save</span>
         </button>
 
-        <!-- Primary PDF Trigger -->
-        <button id="btn-print-header" class="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-lg text-xs font-bold tracking-wide shadow-md shadow-blue-600/30 hover:shadow-blue-500/40 transition-all active:scale-95 cursor-pointer flex-shrink-0">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
-          </svg>
-          <span class="hidden sm:inline">Save as PDF (Ctrl+P)</span>
-          <span class="sm:hidden">Save PDF</span>
-        </button>
+        <!-- Primary PDF Trigger with Dropdown Popup (media_1796042115575_f3134851.png) -->
+        <div class="relative inline-block" id="wrapper-header-export">
+          <button id="btn-print-header" type="button" class="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-lg text-xs font-bold tracking-wide shadow-md shadow-blue-600/30 hover:shadow-blue-500/40 transition-all active:scale-95 cursor-pointer flex-shrink-0" title="Click to choose export options or download PDF">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
+            </svg>
+            <span class="hidden sm:inline" id="btn-print-header-text">Save as PDF (Ctrl+P)</span>
+            <span class="sm:hidden">Save PDF</span>
+            <svg class="w-3.5 h-3.5 ml-0.5 opacity-90 transition-transform duration-200" id="header-export-chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+            </svg>
+          </button>
+
+          <!-- Dropdown Menu Popup matching media_1796042115575_f3134851.png -->
+          <div id="export-pdf-dropdown" class="export-dropdown-menu hidden" role="menu">
+            <!-- Option 1: Questions + Solutions -->
+            <button type="button" class="export-menu-item" data-export-mode="questions-solutions">
+              <span class="export-menu-icon">
+                <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2"></path>
+                </svg>
+              </span>
+              <div class="export-menu-content">
+                <div class="export-menu-title">Export questions + solutions</div>
+                <div class="export-menu-desc">Single file, question paper then answer key with solutions</div>
+              </div>
+              <span class="export-menu-check hidden">✓</span>
+            </button>
+
+            <!-- Option 2: Questions + Answer Key -->
+            <button type="button" class="export-menu-item" data-export-mode="questions-answerkey">
+              <span class="export-menu-icon">
+                <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                </svg>
+              </span>
+              <div class="export-menu-content">
+                <div class="export-menu-title">Export questions + answer key</div>
+                <div class="export-menu-desc">Question paper + answer key without highlighted answers</div>
+              </div>
+              <span class="export-menu-check hidden">✓</span>
+            </button>
+
+            <!-- Option 3: Export PDF (Questions only) -->
+            <button type="button" class="export-menu-item" data-export-mode="questions-only">
+              <span class="export-menu-icon">
+                <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                </svg>
+              </span>
+              <div class="export-menu-content">
+                <div class="export-menu-title">Export PDF (Questions only)</div>
+                <div class="export-menu-desc">Clean question paper only (for tests/exams)</div>
+              </div>
+              <span class="export-menu-check hidden">✓</span>
+            </button>
+
+            <!-- Option 4: Dedicated Answer Key & Solutions Booklet -->
+            <button type="button" class="export-menu-item" data-export-mode="solutions-only">
+              <span class="export-menu-icon">
+                <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
+                </svg>
+              </span>
+              <div class="export-menu-content">
+                <div class="export-menu-title">Export answer key &amp; solutions</div>
+                <div class="export-menu-desc">Dedicated Answer Key &amp; Solutions booklet (same to same PDF format)</div>
+              </div>
+              <span class="export-menu-check hidden">✓</span>
+            </button>
+
+            <!-- Option 5: Export Answer Key -->
+            <button type="button" class="export-menu-item" data-export-mode="answerkey-only">
+              <span class="export-menu-icon">
+                <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path>
+                </svg>
+              </span>
+              <div class="export-menu-content">
+                <div class="export-menu-title">Export answer key</div>
+                <div class="export-menu-desc">Compact 1-page Answer Key sheet</div>
+              </div>
+              <span class="export-menu-check hidden">✓</span>
+            </button>
+
+            <!-- Option 6: Export PDF with Highlighted Answers -->
+            <button type="button" class="export-menu-item" data-export-mode="highlighted-answers">
+              <span class="export-menu-icon">
+                <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+              </span>
+              <div class="export-menu-content">
+                <div class="export-menu-title">Export PDF with highlighted answers</div>
+                <div class="export-menu-desc">Correct option marked + answer key (no solutions)</div>
+              </div>
+              <span class="export-menu-check hidden">✓</span>
+            </button>
+          </div>
+        </div>
       </div>
 
     </div>
@@ -1417,19 +1509,78 @@
             </h3>
 
             <!-- Explanations / Solutions Display (Image 1 & 3) -->
-            <div class="bg-red-50/60 border border-red-200 rounded-lg p-3">
-              <label class="block text-xs font-bold text-red-800 mb-1 flex items-center gap-1.5">
-                <span>💡 Question Explanations / Solutions Display</span>
-                <span class="text-[9px] bg-red-600 text-white px-1.5 py-0.2 rounded font-bold">NEW</span>
+            <div class="bg-red-50/60 border border-red-200 rounded-lg p-3 space-y-2">
+              <label class="block text-xs font-bold text-red-800 flex items-center justify-between">
+                <span class="flex items-center gap-1.5">
+                  <span>💡 Question Explanations / Solutions Display</span>
+                  <span class="text-[9px] bg-red-600 text-white px-1.5 py-0.2 rounded font-bold">NEW</span>
+                </span>
               </label>
               <select id="select-mcq-solutions-display" class="w-full text-xs p-2 border border-red-300 rounded bg-white font-semibold text-slate-800">
                 <option value="end" selected>📄 Show Solutions at End of Test (Detailed Solutions: Same-to-Same Format)</option>
                 <option value="below">💡 Show Below Each Question (Practice Set Mode)</option>
                 <option value="hide">🙈 Hide Solutions (Questions &amp; Answer Key Only)</option>
               </select>
-              <p class="text-[10px] text-slate-500 mt-1.5">
+              <p class="text-[10px] text-slate-500">
                 Authentic test series formatting: Question number, Ans: (B) in green, bold Solution: label, and numbered multi-line points! Hide or show anytime with 1 click.
               </p>
+            </div>
+
+            <!-- PDF Export / Download Format Preference (media_1796042115575_f3134851.png) -->
+            <div class="bg-blue-50/60 border border-blue-200 rounded-lg p-3 space-y-2">
+              <label class="block text-xs font-bold text-blue-900 flex items-center justify-between">
+                <span>📥 Default PDF Export &amp; Download Option</span>
+                <span class="text-[9px] bg-blue-600 text-white px-1.5 py-0.2 rounded font-bold">AUTO-SAVED</span>
+              </label>
+              <select id="select-mcq-default-export-mode" class="w-full text-xs p-2 border border-blue-300 rounded bg-white font-semibold text-slate-800">
+                <option value="questions-solutions" selected>📚 Export questions + solutions (Paper + Solutions Booklet)</option>
+                <option value="questions-answerkey">📄 Export questions + answer key (Question Paper + Answer Key)</option>
+                <option value="questions-only">📝 Export PDF (Questions only - clean test for exams)</option>
+                <option value="solutions-only">📖 Export answer key &amp; solutions (Dedicated Booklet - 21-Page PDF)</option>
+                <option value="answerkey-only">🔑 Export answer key (Compact 1-Page Answer Key Table)</option>
+                <option value="highlighted-answers">✅ Export PDF with highlighted answers (Green Correct Marks)</option>
+              </select>
+              <p class="text-[10px] text-slate-500">
+                Aap jo select karenge, print / save karne par wahi format download hoga aur agle visit par bhi automatically remembered rahega.
+              </p>
+            </div>
+
+            <!-- Practice Set "Answer Key & Solutions" Booklet Settings (earth_kik_7500_...pdf) -->
+            <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2.5">
+              <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wide flex items-center gap-1.5 border-b border-slate-200 pb-1.5">
+                <span>📖 Practice Set Booklet Settings (21-Page Format)</span>
+              </h4>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-700 mb-1">Subject Tag</label>
+                  <input type="text" id="input-mcq-solutions-subject" value="GK • GS •" class="w-full text-xs p-1.5 border border-slate-300 rounded bg-white font-medium">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-700 mb-1">Booklet Title</label>
+                  <input type="text" id="input-mcq-solutions-booklet-title" value="ANSWER KEY &amp; SOLUTIONS" class="w-full text-xs p-1.5 border border-slate-300 rounded bg-white font-medium">
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-700 mb-1">Set Info</label>
+                  <input type="text" id="input-mcq-solutions-set-display" value="Set 1" class="w-full text-xs p-1.5 border border-slate-300 rounded bg-white font-medium">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-700 mb-1">Duration</label>
+                  <input type="text" id="input-mcq-solutions-duration" value="0.5 Hours" class="w-full text-xs p-1.5 border border-slate-300 rounded bg-white font-medium">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-700 mb-1">Max Marks</label>
+                  <input type="text" id="input-mcq-solutions-maxmarks" value="100" class="w-full text-xs p-1.5 border border-slate-300 rounded bg-white font-medium">
+                </div>
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-700 mb-1">Solutions Columns Layout</label>
+                <select id="select-mcq-solutions-columns" class="w-full text-xs p-1.5 border border-slate-300 rounded bg-white font-semibold text-slate-800">
+                  <option value="3" selected>3 Columns (Authentic Practice Booklet / 21-Page PDF Style)</option>
+                  <option value="2">2 Columns (Standard Dual Column)</option>
+                </select>
+              </div>
             </div>
 
             <!-- Options Layout Mode -->
@@ -2461,10 +2612,12 @@
 
       <!-- Control Panel Bottom Action Footer -->
       <div class="p-3 bg-slate-50 border-t border-slate-200 space-y-2 flex-shrink-0">
-        <button id="btn-print-pdf" class="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold rounded-lg text-xs shadow-md shadow-blue-500/20 transition flex items-center justify-center gap-2 cursor-pointer">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
-          <span>Generate / Save as PDF</span>
-        </button>
+        <div class="relative w-full" id="wrapper-sidebar-export">
+          <button id="btn-print-pdf" type="button" class="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold rounded-lg text-xs shadow-md shadow-blue-500/20 transition flex items-center justify-center gap-2 cursor-pointer" title="Generate or choose PDF export format">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+            <span id="btn-print-sidebar-text">Generate / Save as PDF ▾</span>
+          </button>
+        </div>
 
         <div class="flex items-center gap-2">
           <button id="btn-save-template" class="flex-1 py-1.5 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold rounded-lg text-[11px] transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs" title="Save current studio, formatting, fonts & conditions as default">
@@ -2518,6 +2671,11 @@
           <button id="btn-quick-toggle-solutions" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition shadow-sm cursor-pointer" title="Toggle Show/Hide Solutions">
             <span id="btn-quick-toggle-solutions-icon">💡</span>
             <span id="btn-quick-toggle-solutions-text">Solutions: Showing</span>
+          </button>
+
+          <!-- Quick PDF Export Options Dropdown Trigger -->
+          <button id="btn-quick-export-dropdown" class="inline-flex items-center gap-1 px-2.5 py-1 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-lg text-xs font-bold transition shadow-sm cursor-pointer" title="Select format and export PDF (media_1796042115575_f3134851.png)">
+            <span>📥 Export ▾</span>
           </button>
 
           <!-- Live Question Search Bar -->

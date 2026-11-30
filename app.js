@@ -1191,6 +1191,12 @@ const DEFAULT_STATE = {
     includeAnswerKey: true,
     answerKeyStyle: "badges", // "badges" (1.B, 2.C, 3.A without Q) or "table" (table grid without Q)
     showSolutions: "end", // "end" (Solutions at End of Test - Exam Book Style), "below" (below question), "hide" (questions only)
+    exportMode: "questions-solutions", // "questions-solutions", "questions-answerkey", "questions-only", "solutions-only", "answerkey-only", "highlighted-answers"
+    solutionsColumns: 3, // 3 columns (Authentic 21-Page Practice Booklet Style) or 2 columns
+    solutionsSubject: "GK • GS •",
+    duration: "0.5 Hours",
+    maxMarks: "100",
+    solutionsBookletTitle: "ANSWER KEY & SOLUTIONS",
     fontFamily: "'Noto Sans Devanagari', 'Inter', sans-serif",
     boldMode: "default",
     questionWeight: "700",
@@ -3101,8 +3107,9 @@ function renderPointerDocument() {
 
 /**
  * 📝 Renders Platform / Rukmini Exam MCQ Practice Set Format
+ * Supports all authentic Export Modes (media_1796042115575_f3134851.png) & Practice Booklet (earth_kik_7500_...pdf)
  */
-function renderMcqDocument() {
+function renderMcqDocument(renderModeOverride) {
   const container = document.getElementById("pages-render-target");
   if (!container) return;
 
@@ -3127,45 +3134,71 @@ function renderMcqDocument() {
   const topPhotos = (appState.fullA4Photos && appState.fullA4Photos.topPages) || [];
   const bottomPhotos = (appState.fullA4Photos && appState.fullA4Photos.bottomPages) || [];
 
-  // 1. Render Top Full A4 Poster Pages (Front Cover / Posters - Image 2)
-  topPhotos.forEach((photo, idx) => {
-    container.appendChild(createFullPagePhotoElement(photo, `Top Poster #${idx + 1}`));
-  });
+  // Determine active mode: custom override argument or state exportMode
+  const activeExportMode = renderModeOverride || (appState.mcq && appState.mcq.exportMode) || "questions-solutions";
+  if (appState.mcq) appState.mcq._activeExportMode = activeExportMode;
+
+  // 1. Render Top Full A4 Poster Pages (only when question paper is included)
+  const shouldRenderPosters = (activeExportMode !== "solutions-only" && activeExportMode !== "answerkey-only");
+  if (shouldRenderPosters) {
+    topPhotos.forEach((photo, idx) => {
+      container.appendChild(createFullPagePhotoElement(photo, `Top Poster #${idx + 1}`));
+    });
+  }
 
   // 2. Render MCQ Content (Questions, Answer Key, and Detailed Solutions)
-  let questionPagesCount = 0;
-  let solutionPagesCount = 0;
-  let dedicatedAnswerKeyPagesCount = 0;
-
   if (items.length > 0) {
+    const startPageNum = parseInt(appState.mcq.startingPageNumber) || 1;
+    const bookletAckHtml = buildBookletAnswerKeyHtml(items);
+    const standardAckHtml = buildMcqAnswerKeyHtml(items);
+    const answerKeyHeightPx = (Math.ceil(items.length / 10) * 18) + 32;
+
+    // Mode A: "solutions-only" (Dedicated Booklet - 21-Page PDF format)
+    if (activeExportMode === "solutions-only") {
+      const solPageChunks = packMcqSolutionsAutoFit(items, answerKeyHeightPx);
+      const totalBookletPages = Math.max(1, solPageChunks.length);
+      for (let sIdx = 0; sIdx < totalBookletPages; sIdx++) {
+        const sChunk = solPageChunks[sIdx];
+        const isFirst = (sIdx === 0);
+        const solPageEl = createMcqSolutionPageElement(
+          sChunk,
+          sIdx + 1,
+          totalBookletPages,
+          isFirst,
+          true,
+          bookletAckHtml
+        );
+        container.appendChild(solPageEl);
+      }
+      return;
+    }
+
+    // Mode B: "answerkey-only" (Compact 1-Page Answer Key Table)
+    if (activeExportMode === "answerkey-only") {
+      const ansPageEl = createDedicatedAnswerKeyPageElement(1, bookletAckHtml || standardAckHtml);
+      container.appendChild(ansPageEl);
+      return;
+    }
+
+    // Modes C, D, E, F: Modes that include Question Paper
     const pageChunks = packMcqItemsAutoFit(items);
-    questionPagesCount = Math.max(1, pageChunks.length);
-    const startPageNum = parseInt(appState.mcq.startingPageNumber) || 99;
+    const questionPagesCount = Math.max(1, pageChunks.length);
 
-    const answerKeyHtml = buildMcqAnswerKeyHtml(items);
-    const hasAnswerKey = Boolean(answerKeyHtml);
-    const answerKeyHeightPx = getAnswerKeyHeightPx(items.length);
+    const hasAnswerKey = Boolean(standardAckHtml || bookletAckHtml);
+    const shouldIncludeAnswerKey = (activeExportMode !== "questions-only");
 
-    // Check headroom on the last question page:
-    // Can the Answer Key fit on the last question page without overflowing or clipping Q93's options?
+    // Check if answer key fits on last question page
     const lastPageChunk = pageChunks[questionPagesCount - 1];
     const maxLastColHeight = Math.max((lastPageChunk && lastPageChunk.leftHeight) || 0, (lastPageChunk && lastPageChunk.rightHeight) || 0);
-    // Standard max column capacity is ~864px (~228mm)
     const maxColCapacityPx = 864;
-    const canFitAnswerKeyOnLastQPage = hasAnswerKey && ((maxLastColHeight + answerKeyHeightPx + 40) <= maxColCapacityPx);
-
-    const isEndSolutionsMode = (appState.mcq && appState.mcq.showSolutions === "end");
-    const solutionItems = isEndSolutionsMode
-      ? items.filter(it => it.solution && it.solution.trim())
-      : [];
+    const canFitAnswerKeyOnLastQPage = shouldIncludeAnswerKey && hasAnswerKey && ((maxLastColHeight + answerKeyHeightPx + 40) <= maxColCapacityPx);
 
     // Render Question Pages
     for (let pageIdx = 0; pageIdx < questionPagesCount; pageIdx++) {
       const pageChunk = pageChunks[pageIdx] || { leftItems: [], rightItems: [] };
       const currentPageNum = startPageNum + pageIdx;
       const isLast = (pageIdx === questionPagesCount - 1);
-      // Only include Answer Key on this page if it's the last page AND it safely fits without clipping questions/options!
-      const includeAnswerKeyOnThisPage = (isLast && canFitAnswerKeyOnLastQPage);
+      const includeAnswerKeyOnThisPage = (isLast && canFitAnswerKeyOnLastQPage && (activeExportMode === "questions-answerkey" || activeExportMode === "highlighted-answers"));
 
       const pageElement = createMcqA4PageElement(
         pageChunk,
@@ -3174,40 +3207,33 @@ function renderMcqDocument() {
         isLast,
         items,
         includeAnswerKeyOnThisPage,
-        answerKeyHtml
+        standardAckHtml
       );
       container.appendChild(pageElement);
     }
 
-    let runningPageNum = startPageNum + questionPagesCount;
+    // If "questions-solutions": append authentic Answer Key & Solutions Booklet at end!
+    if (activeExportMode === "questions-solutions") {
+      const solPageChunks = packMcqSolutionsAutoFit(items, answerKeyHeightPx);
+      const totalBookletPages = Math.max(1, solPageChunks.length);
 
-    // 2B. Detailed Solutions & Explanations at End of Test (Image 4 - Rukmini/Platform Exam Book Style)
-    if (isEndSolutionsMode && solutionItems.length > 0) {
-      // If Answer Key couldn't safely fit on the question page, it starts at the top of the first Solutions page!
-      const placeAnswerKeyOnSolPage1 = (hasAnswerKey && !canFitAnswerKeyOnLastQPage);
-      const solPageChunks = packMcqSolutionsAutoFit(solutionItems, placeAnswerKeyOnSolPage1 ? answerKeyHeightPx : 0);
-      solutionPagesCount = solPageChunks.length;
-
-      for (let sIdx = 0; sIdx < solutionPagesCount; sIdx++) {
+      for (let sIdx = 0; sIdx < totalBookletPages; sIdx++) {
         const sChunk = solPageChunks[sIdx];
-        const isFirstSolPage = (sIdx === 0);
+        const isFirst = (sIdx === 0);
         const solPageEl = createMcqSolutionPageElement(
           sChunk,
-          runningPageNum,
-          isFirstSolPage,
-          placeAnswerKeyOnSolPage1,
-          answerKeyHtml
+          sIdx + 1,
+          totalBookletPages,
+          isFirst,
+          true,
+          bookletAckHtml
         );
         container.appendChild(solPageEl);
-        runningPageNum++;
       }
-    } else if (hasAnswerKey && !canFitAnswerKeyOnLastQPage) {
-      // In 'below' or 'hide' mode, but Answer Key did not fit on question page:
-      // Render dedicated Answer Key page so questions/options are NEVER clipped!
-      dedicatedAnswerKeyPagesCount = 1;
-      const ansPageEl = createDedicatedAnswerKeyPageElement(runningPageNum, answerKeyHtml);
+    } else if (shouldIncludeAnswerKey && !canFitAnswerKeyOnLastQPage) {
+      // In questions-answerkey or highlighted-answers mode, if Answer Key did not fit on question page:
+      const ansPageEl = createDedicatedAnswerKeyPageElement(startPageNum + questionPagesCount, bookletAckHtml || standardAckHtml);
       container.appendChild(ansPageEl);
-      runningPageNum++;
     }
   } else if (topPhotos.length === 0 && bottomPhotos.length === 0) {
     container.innerHTML = `
@@ -3222,11 +3248,13 @@ function renderMcqDocument() {
   }
 
   // 3. Render Bottom Full A4 Poster Pages (Back Cover / Posters)
-  bottomPhotos.forEach((photo, idx) => {
-    container.appendChild(createFullPagePhotoElement(photo, `Bottom Poster #${idx + 1}`));
-  });
+  if (shouldRenderPosters) {
+    bottomPhotos.forEach((photo, idx) => {
+      container.appendChild(createFullPagePhotoElement(photo, `Bottom Poster #${idx + 1}`));
+    });
+  }
 
-  const grandTotal = topPhotos.length + questionPagesCount + solutionPagesCount + dedicatedAnswerKeyPagesCount + bottomPhotos.length;
+  const grandTotal = container.children.length;
   updateStatisticsBadge(items.length, grandTotal);
   applyZoomScale();
 }
@@ -4149,6 +4177,9 @@ function createMcqDomElement(item) {
   const questionSource = codeMatrix ? codeMatrix.strippedQuestionText : item.question;
   const questionBodyHtml = formatMcqQuestionBody(questionSource);
 
+  const isHighlightedMode = Boolean(appState.mcq && (appState.mcq._activeExportMode === "highlighted-answers" || appState.mcq.exportMode === "highlighted-answers"));
+  const cleanAnsUpper = (item.answer || "").replace(/^\(+|\)+$/g, "").trim().toUpperCase();
+
   let optionsHtml = "";
   if (codeMatrix) {
     const colCount = codeMatrix.colLabels.length;
@@ -4159,12 +4190,15 @@ function createMcqDomElement(item) {
       '<span class="mcq-code-matrix-label">कूट :</span>' +
       codeMatrix.colLabels.map(lbl => '<span class="mcq-code-matrix-cell">' + highlightFormattedText(lbl) + '</span>').join("") +
       '</div>' +
-      codeMatrix.rows.map(row =>
-        '<div class="mcq-code-matrix-row" style="grid-template-columns: ' + gridTemplate + ';">' +
-        '<span class="mcq-opt-label">(' + escapeHtml(row.label) + ')</span>' +
-        row.cols.map(c => '<span class="mcq-code-matrix-cell">' + highlightFormattedText(c) + '</span>').join("") +
-        '</div>'
-      ).join("") +
+      codeMatrix.rows.map(row => {
+        const isCorrectRow = isHighlightedMode && cleanAnsUpper && (row.label.toUpperCase() === cleanAnsUpper);
+        return (
+          '<div class="mcq-code-matrix-row' + (isCorrectRow ? ' row-highlighted-correct' : '') + '" style="grid-template-columns: ' + gridTemplate + ';">' +
+          '<span class="mcq-opt-label">(' + escapeHtml(row.label) + ')</span>' +
+          row.cols.map(c => '<span class="mcq-code-matrix-cell">' + highlightFormattedText(c) + '</span>').join("") +
+          '</div>'
+        );
+      }).join("") +
       '</div>';
   } else if (item.options && item.options.length > 0) {
     let optLayoutClass = "mcq-options-grid2x2";
@@ -4189,12 +4223,15 @@ function createMcqDomElement(item) {
 
     optionsHtml =
       '<div class="mcq-options-container ' + optLayoutClass + '">' +
-      item.options.map(opt =>
-        '<div class="mcq-opt-item">' +
-        '<span class="mcq-opt-label">(' + escapeHtml(opt.label) + ')</span>' +
-        '<span class="mcq-opt-text">' + highlightFormattedText(opt.text) + '</span>' +
-        '</div>'
-      ).join("") +
+      item.options.map(opt => {
+        const isCorrect = isHighlightedMode && cleanAnsUpper && (opt.label.toUpperCase() === cleanAnsUpper);
+        return (
+          '<div class="mcq-opt-item' + (isCorrect ? ' mcq-opt-highlighted-correct' : '') + '">' +
+          '<span class="mcq-opt-label">(' + escapeHtml(opt.label) + ')</span>' +
+          '<span class="mcq-opt-text">' + highlightFormattedText(opt.text) + '</span>' +
+          '</div>'
+        );
+      }).join("") +
       '</div>';
   }
 
@@ -4496,18 +4533,104 @@ function formatMcqSolutionHtml(rawSol) {
 }
 
 /**
- * Creates individual solution card DOM element for End-of-Test detailed solutions (Image media_1796040539769_5770e9e3.jpg)
+ * Creates authentic boxed Answer Key grid (10 cols) for Practice Set Booklet (earth_kik_7500_...pdf)
+ */
+function buildBookletAnswerKeyHtml(allItems) {
+  if (!allItems || allItems.length === 0) return "";
+  const answered = allItems.map(it => ({
+    qNum: it.qNum,
+    answer: (it.answer ? it.answer.replace(/^\(+|\)+$/g, "").trim() : "-")
+  }));
+
+  const cellsHtml = answered.map((a, idx) => {
+    const isAlt = (Math.floor(idx / 10) + (idx % 10)) % 2 === 1;
+    return `
+      <div class="mcq-solbooklet-ack-cell ${isAlt ? 'cell-alt' : ''}">
+        <span class="cell-qnum">${a.qNum}.</span>
+        <span class="cell-ans">${escapeHtml(a.answer)}</span>
+      </div>
+    `;
+  }).join("");
+
+  return `
+    <div class="mcq-solbooklet-ack-box">
+      <div class="mcq-solbooklet-ack-title">ANSWER KEY</div>
+      <div class="mcq-solbooklet-ack-grid">
+        ${cellsHtml}
+      </div>
+    </div>
+  `;
+}
+
+/**
+ * Creates authentic Top Header for Page 1 of Practice Set Booklet (earth_kik_7500_...pdf)
+ */
+function buildBookletHeaderHtml(isFirstPage) {
+  if (!isFirstPage) return "";
+  const mainTitle = (appState.mcq.solutionsBookletTitle || "ANSWER KEY & SOLUTIONS").trim();
+  const subject = (appState.mcq.solutionsSubject || "GK • GS •").trim();
+  const seriesTag = (appState.mcq.seriesSubtitle || "50 MCQ PRACTICE TEST").trim();
+  const examTitle = (appState.mcq.examTitle || "बिहार पुलिस विशेष अभ्यास परीक्षा").trim();
+  const setNumber = (appState.mcq.setNumber || "1").trim();
+  const duration = (appState.mcq.duration || "0.5 Hours").trim();
+  const maxMarks = (appState.mcq.maxMarks || "100").trim();
+
+  return `
+    <div class="mcq-solbooklet-header">
+      <div class="mcq-solbooklet-main-title">${escapeHtml(mainTitle)}</div>
+      ${subject ? `<div class="mcq-solbooklet-subject">${escapeHtml(subject)}</div>` : ""}
+      ${seriesTag ? `<div class="mcq-solbooklet-series-tag">${escapeHtml(seriesTag)}</div>` : ""}
+      ${examTitle ? `<div class="mcq-solbooklet-exam-title">${escapeHtml(examTitle)}</div>` : ""}
+      <div class="mcq-solbooklet-meta-row">
+        <span>Set ${escapeHtml(setNumber)}</span>
+        <span class="meta-sep">|</span>
+        <span>${escapeHtml(duration)}</span>
+        <span class="meta-sep">|</span>
+        <span>Max Marks: ${escapeHtml(maxMarks)}</span>
+      </div>
+    </div>
+  `;
+}
+
+/**
+ * Creates running top header on Page 2..N of Practice Set Booklet
+ */
+function buildBookletRunningHeaderHtml(isFirstPage) {
+  if (isFirstPage) return "";
+  const examTitle = (appState.mcq.examTitle || "बिहार पुलिस विशेष अभ्यास परीक्षा").trim();
+  return `
+    <div class="mcq-solbooklet-running-header">
+      <span>Solutions - ${escapeHtml(examTitle)}</span>
+    </div>
+  `;
+}
+
+/**
+ * Creates individual solution card DOM element for End-of-Test detailed solutions
+ * (Image media_1796040539769_5770e9e3.jpg & PDF Page 1-2)
  * Format:
  * 4  Ans: (B)
  * Solution: 1 हल्दीघाटी का युद्ध 18 जून 1576 को...
  * 2 इस युद्ध में महाराणा प्रताप की सेना...
+ * (If empty: "No solution provided")
  */
 function createMcqSolutionCardDom(item) {
   const div = document.createElement("div");
   div.className = "mcq-end-solution-card gs-document-font";
   const qNum = item.qNum;
   const cleanAns = (item.answer || "").replace(/^\(+|\)+$/g, "").trim();
-  const solBodyHtml = formatMcqSolutionHtml(item.solution || "");
+  const rawSol = (item.solution || "").trim();
+
+  let solBodyHtml = "";
+  if (rawSol) {
+    solBodyHtml = formatMcqSolutionHtml(rawSol);
+  } else {
+    solBodyHtml = `
+      <div class="mcq-sol-body">
+        <div class="mcq-sol-point mcq-sol-point-empty" style="color: #94a3b8; font-style: italic; font-size: 10px; padding: 1.5px 0;">No solution provided</div>
+      </div>
+    `;
+  }
 
   div.innerHTML = `
     <div class="mcq-sol-head">
@@ -4520,21 +4643,42 @@ function createMcqSolutionCardDom(item) {
 }
 
 /**
- * Packs detailed solution items into 2-column A4 pages with auto-fit headroom
+ * Packs detailed solution items into 3-column or 2-column A4 pages with auto-fit headroom
  */
 function packMcqSolutionsAutoFit(solutionItems, answerKeyOnFirstPageHeightPx = 0) {
   if (!solutionItems || solutionItems.length === 0) return [];
 
+  const numCols = (appState.mcq && parseInt(appState.mcq.solutionsColumns, 10)) === 2 ? 2 : 3;
+
   if (typeof document === "undefined" || !document.body) {
     const chunks = [];
-    const perPage = 10;
+    const perPage = numCols === 3 ? 12 : 10;
     for (let i = 0; i < solutionItems.length; i += perPage) {
       const slice = solutionItems.slice(i, i + perPage);
-      const half = Math.ceil(slice.length / 2);
-      chunks.push({
-        leftItems: slice.slice(0, half),
-        rightItems: slice.slice(half)
-      });
+      if (numCols === 3) {
+        const third = Math.ceil(slice.length / 3);
+        const col1 = slice.slice(0, third);
+        const col2 = slice.slice(third, third * 2);
+        const col3 = slice.slice(third * 2);
+        chunks.push({
+          numCols: 3,
+          col1Items: col1,
+          col2Items: col2,
+          col3Items: col3,
+          leftItems: col1,
+          rightItems: col2.concat(col3)
+        });
+      } else {
+        const half = Math.ceil(slice.length / 2);
+        chunks.push({
+          numCols: 2,
+          leftItems: slice.slice(0, half),
+          rightItems: slice.slice(half),
+          col1Items: slice.slice(0, half),
+          col2Items: slice.slice(half),
+          col3Items: []
+        });
+      }
     }
     return chunks;
   }
@@ -4547,7 +4691,7 @@ function packMcqSolutionsAutoFit(solutionItems, answerKeyOnFirstPageHeightPx = 0
   }
 
   const dividerStyle = (appState.mcq && appState.mcq.colDivider) || "solid";
-  const colWidthMm = dividerStyle === "none" ? "89mm" : "91.5mm";
+  const colWidthMm = (numCols === 3) ? "59mm" : (dividerStyle === "none" ? "89mm" : "91.5mm");
   const mcqFont = (appState.mcq && appState.mcq.fontFamily) || "var(--font-devanagari)";
   const fontSize = appState.mcq.fontSize || 11.5;
   const lineHeight = appState.mcq.lineHeight || 1.35;
@@ -4570,7 +4714,7 @@ function packMcqSolutionsAutoFit(solutionItems, answerKeyOnFirstPageHeightPx = 0
   `;
 
   let baseColHeightMm = 256;
-  baseColHeightMm -= 14; // section header allowance
+  baseColHeightMm -= 14; // running header allowance
   if (
     (appState.mcq.topAppBannerText && appState.mcq.topAppBannerText.trim()) ||
     (appState.mcq.topAppPillText && appState.mcq.topAppPillText.trim())
@@ -4593,9 +4737,9 @@ function packMcqSolutionsAutoFit(solutionItems, answerKeyOnFirstPageHeightPx = 0
   measureSandbox.removeChild(heightProbe);
 
   const defaultMaxColHeight = baseColCapacityPx - 4;
-  const firstPageMaxColHeight = answerKeyOnFirstPageHeightPx > 0
-    ? Math.max(140, defaultMaxColHeight - answerKeyOnFirstPageHeightPx - 10)
-    : defaultMaxColHeight;
+  // On Page 1, account for Booklet Header (~130px) + Answer Key box + SOLUTIONS divider
+  const bookletHeaderHeightPx = 135;
+  const firstPageMaxColHeight = Math.max(160, defaultMaxColHeight - (answerKeyOnFirstPageHeightPx > 0 ? (answerKeyOnFirstPageHeightPx + bookletHeaderHeightPx) : 0));
 
   // Measure all solution items
   measureSandbox.innerHTML = "";
@@ -4616,83 +4760,163 @@ function packMcqSolutionsAutoFit(solutionItems, answerKeyOnFirstPageHeightPx = 0
 
   const pages = [];
   let itemIdx = 0;
-  const isForceStretch = (appState.mcq && appState.mcq.itemSpacing === "justify");
 
   while (itemIdx < solutionItems.length) {
     const isFirstPage = (pages.length === 0);
     const pageCapacity = isFirstPage ? firstPageMaxColHeight : defaultMaxColHeight;
 
-    let bestCount = 1;
-    let bestSplit = 1;
-    let bestDiff = Infinity;
-    let bestLH = itemHeights[itemIdx] || 40;
-    let bestRH = 0;
+    if (numCols === 3) {
+      let bestCount = 1;
+      let bestS1 = 1;
+      let bestS2 = 1;
+      let bestH1 = itemHeights[itemIdx] || 40;
+      let bestH2 = 0;
+      let bestH3 = 0;
+      let bestDiff = Infinity;
 
-    for (let count = 1; itemIdx + count <= solutionItems.length; count++) {
-      const sliceHeights = itemHeights.slice(itemIdx, itemIdx + count);
-      const totalH = sliceHeights.reduce((a, b) => a + b, 0);
+      for (let count = 1; itemIdx + count <= solutionItems.length; count++) {
+        const slice = itemHeights.slice(itemIdx, itemIdx + count);
+        const totalH = slice.reduce((a, b) => a + b, 0);
+        if (totalH > 3 * pageCapacity && count > 3) break;
 
-      if (totalH > 2 * pageCapacity && count > 1) {
-        break;
-      }
+        let feasible = false;
+        let optS1 = 1, optS2 = 1, optDiff = Infinity;
+        let optH1 = 0, optH2 = 0, optH3 = 0;
 
-      let feasible = false;
-      let optM = 1;
-      let optLH = 0;
-      let optRH = 0;
-      let optDiff = Infinity;
-      let curLH = 0;
+        for (let s1 = 1; s1 <= count; s1++) {
+          const h1 = slice.slice(0, s1).reduce((a, b) => a + b, 0);
+          if (h1 > pageCapacity) break;
 
-      for (let m = 1; m <= count; m++) {
-        curLH += sliceHeights[m - 1];
-        const curRH = totalH - curLH;
-        if (curLH <= pageCapacity && curRH <= pageCapacity) {
-          feasible = true;
-          const diff = Math.abs(curLH - curRH);
-          if (diff < optDiff) {
-            optDiff = diff;
-            optM = m;
-            optLH = curLH;
-            optRH = curRH;
+          for (let s2 = s1; s2 <= count; s2++) {
+            const h2 = slice.slice(s1, s2).reduce((a, b) => a + b, 0);
+            if (h2 > pageCapacity) break;
+
+            const h3 = slice.slice(s2).reduce((a, b) => a + b, 0);
+            if (h3 <= pageCapacity) {
+              feasible = true;
+              const maxH = Math.max(h1, h2, h3);
+              const minH = Math.min(h1, h2, h3);
+              const diff = maxH - minH;
+              if (diff < optDiff) {
+                optDiff = diff;
+                optS1 = s1;
+                optS2 = s2;
+                optH1 = h1;
+                optH2 = h2;
+                optH3 = h3;
+              }
+            }
           }
+        }
+
+        if (feasible) {
+          bestCount = count;
+          bestS1 = optS1;
+          bestS2 = optS2;
+          bestH1 = optH1;
+          bestH2 = optH2;
+          bestH3 = optH3;
+          bestDiff = optDiff;
+        } else if (count > 3) {
+          break;
         }
       }
 
-      if (feasible) {
-        bestCount = count;
-        bestSplit = optM;
-        bestDiff = optDiff;
-        bestLH = optLH;
-        bestRH = optRH;
-      } else if (count > 1) {
-        break;
+      const slice = solutionItems.slice(itemIdx, itemIdx + bestCount);
+      const col1Items = slice.slice(0, bestS1);
+      const col2Items = slice.slice(bestS1, bestS2);
+      const col3Items = slice.slice(bestS2);
+
+      pages.push({
+        numCols: 3,
+        col1Items,
+        col2Items,
+        col3Items,
+        leftItems: col1Items,
+        rightItems: col2Items.concat(col3Items),
+        h1: bestH1,
+        h2: bestH2,
+        h3: bestH3
+      });
+
+      itemIdx += bestCount;
+    } else {
+      // 2-column balancing
+      let bestCount = 1;
+      let bestSplit = 1;
+      let bestDiff = Infinity;
+      let bestLH = itemHeights[itemIdx] || 40;
+      let bestRH = 0;
+
+      for (let count = 1; itemIdx + count <= solutionItems.length; count++) {
+        const sliceHeights = itemHeights.slice(itemIdx, itemIdx + count);
+        const totalH = sliceHeights.reduce((a, b) => a + b, 0);
+
+        if (totalH > 2 * pageCapacity && count > 1) {
+          break;
+        }
+
+        let feasible = false;
+        let optM = 1;
+        let optLH = 0;
+        let optRH = 0;
+        let optDiff = Infinity;
+        let curLH = 0;
+
+        for (let m = 1; m <= count; m++) {
+          curLH += sliceHeights[m - 1];
+          const curRH = totalH - curLH;
+          if (curLH <= pageCapacity && curRH <= pageCapacity) {
+            feasible = true;
+            const diff = Math.abs(curLH - curRH);
+            if (diff < optDiff) {
+              optDiff = diff;
+              optM = m;
+              optLH = curLH;
+              optRH = curRH;
+            }
+          }
+        }
+
+        if (feasible) {
+          bestCount = count;
+          bestSplit = optM;
+          bestDiff = optDiff;
+          bestLH = optLH;
+          bestRH = optRH;
+        } else if (count > 1) {
+          break;
+        }
       }
+
+      const slice = solutionItems.slice(itemIdx, itemIdx + bestCount);
+      const leftItems = slice.slice(0, bestSplit);
+      const rightItems = slice.slice(bestSplit);
+
+      pages.push({
+        numCols: 2,
+        col1Items: leftItems,
+        col2Items: rightItems,
+        col3Items: [],
+        leftItems,
+        rightItems,
+        leftHeight: bestLH,
+        rightHeight: bestRH
+      });
+
+      itemIdx += bestCount;
     }
-
-    const slice = solutionItems.slice(itemIdx, itemIdx + bestCount);
-    const leftItems = slice.slice(0, bestSplit);
-    const rightItems = slice.slice(bestSplit);
-    const isLastPage = (itemIdx + bestCount >= solutionItems.length);
-
-    pages.push({
-      leftItems,
-      rightItems,
-      leftHeight: bestLH,
-      rightHeight: bestRH,
-      leftFullPack: shouldApplyFullPackColumn(leftItems.length, bestLH, pageCapacity, isForceStretch, isLastPage),
-      rightFullPack: shouldApplyFullPackColumn(rightItems.length, bestRH, pageCapacity, isForceStretch, isLastPage)
-    });
-
-    itemIdx += bestCount;
   }
 
   return pages;
 }
 
 /**
- * Creates authentic Solutions A4 Sheet (Image 4 - विस्तृत हल एवं व्याख्या)
+ * Creates authentic Solutions A4 Sheet (earth_kik_7500_...pdf)
+ * Page 1 has Header, Boxed Answer Key table, SOLUTIONS divider, and multi-column solutions.
+ * Subsequent pages have running top header: Solutions - [Exam Title].
  */
-function createMcqSolutionPageElement(chunk, pageNum, isFirstSolutionPage, showAnswerKeyHere, answerKeyHtml) {
+function createMcqSolutionPageElement(chunk, pageNum, totalBookletPages, isFirstSolutionPage, showAnswerKeyHere, answerKeyHtml) {
   const sheet = document.createElement("div");
   const outerFrame = (appState.mcq && appState.mcq.outerFrame) || "none";
   const frameClass = outerFrame === "single" ? "frame-single" : (outerFrame === "double" ? "frame-double" : "");
@@ -4709,52 +4933,17 @@ function createMcqSolutionPageElement(chunk, pageNum, isFirstSolutionPage, showA
     fontFamily: appState.mcq.fontFamily
   });
 
-  const topAppText = (appState.mcq.topAppBannerText || "").trim();
-  const topAppPillRaw = appState.mcq.topAppPillText;
-  const topAppPill = (topAppPillRaw === undefined ? "📱 Rukmini's Exam Prep App" : topAppPillRaw).trim();
-  const topAppUrl = (appState.mcq.topAppBannerUrl || "").trim() || "#";
-  const hasTopBanner = Boolean(topAppText || topAppPill);
-  const pillHtml = topAppPill
-    ? (topAppUrl !== "#"
-      ? `<a class="app-pill" href="${escapeHtml(topAppUrl)}" target="_blank">${escapeHtml(topAppPill)}</a>`
-      : `<span class="app-pill">${escapeHtml(topAppPill)}</span>`)
-    : "";
-  const leftPromoHtml = topAppText
-    ? `<span><a href="${escapeHtml(topAppUrl)}" target="_blank">${escapeHtml(topAppText)}</a></span>`
-    : `<span></span>`;
-  const topBannerHtml = hasTopBanner ? `
-    <div class="mcq-top-app-banner">
-      ${leftPromoHtml}
-      ${pillHtml}
-    </div>
-  ` : "";
-
-  const sectionHeaderHtml = `
-    <div class="mcq-solutions-section-header">
-      <div class="mcq-solutions-badge-row">
-        <span class="mcq-solutions-tag">विस्तृत हल एवं व्याख्या</span>
-        <span class="mcq-solutions-subtag">DETAILED SOLUTIONS &amp; EXPLANATIONS</span>
+  let topSectionHtml = "";
+  if (isFirstSolutionPage) {
+    topSectionHtml = `
+      ${buildBookletHeaderHtml(true)}
+      ${showAnswerKeyHere && answerKeyHtml ? answerKeyHtml : ""}
+      <div class="mcq-solbooklet-solutions-bar">
+        <span>SOLUTIONS</span>
       </div>
-      <div class="mcq-solutions-meta">
-        <span class="mcq-solutions-exam">${escapeHtml(appState.mcq.examTitle || "Bihar Police Constable Exam.")}</span>
-        <span class="mcq-solutions-set">SET - ${escapeHtml(appState.mcq.setNumber || "06")}</span>
-      </div>
-    </div>
-  `;
-
-  const leftItems = chunk.leftItems || [];
-  const rightItems = chunk.rightItems || [];
-
-  let leftHtml = "";
-  for (const it of leftItems) {
-    const card = createMcqSolutionCardDom(it);
-    leftHtml += card.outerHTML;
-  }
-
-  let rightHtml = "";
-  for (const it of rightItems) {
-    const card = createMcqSolutionCardDom(it);
-    rightHtml += card.outerHTML;
+    `;
+  } else {
+    topSectionHtml = buildBookletRunningHeaderHtml(false);
   }
 
   const colDivider = appState.mcq.colDivider || "solid";
@@ -4762,48 +4951,53 @@ function createMcqSolutionPageElement(chunk, pageNum, isFirstSolutionPage, showA
   if (colDivider === "dashed") dividerClass = "divider-dashed";
   else if (colDivider === "none") dividerClass = "divider-none";
 
+  const numCols = chunk.numCols || 3;
+  let columnsHtml = "";
+
+  if (numCols === 3) {
+    const c1Html = (chunk.col1Items || []).map(it => createMcqSolutionCardDom(it).outerHTML).join("");
+    const c2Html = (chunk.col2Items || []).map(it => createMcqSolutionCardDom(it).outerHTML).join("");
+    const c3Html = (chunk.col3Items || []).map(it => createMcqSolutionCardDom(it).outerHTML).join("");
+
+    columnsHtml = `
+      <div class="mcq-three-column-layout">
+        <div class="mcq-col mcq-col-1">${c1Html}</div>
+        <div class="mcq-col-divider ${dividerClass}"></div>
+        <div class="mcq-col mcq-col-2">${c2Html}</div>
+        <div class="mcq-col-divider ${dividerClass}"></div>
+        <div class="mcq-col mcq-col-3">${c3Html}</div>
+      </div>
+    `;
+  } else {
+    const leftHtml = (chunk.col1Items || chunk.leftItems || []).map(it => createMcqSolutionCardDom(it).outerHTML).join("");
+    const rightHtml = (chunk.col2Items || chunk.rightItems || []).map(it => createMcqSolutionCardDom(it).outerHTML).join("");
+
+    columnsHtml = `
+      <div class="mcq-two-column-layout">
+        <div class="mcq-col mcq-col-left">${leftHtml}</div>
+        <div class="mcq-col-divider ${dividerClass}"></div>
+        <div class="mcq-col mcq-col-right">${rightHtml}</div>
+      </div>
+    `;
+  }
+
+  const footerText = (appState.mcq.footerExamText || appState.mcq.watermarkText || "prince kumar 9117821955").trim();
   const footerHtml = `
     <div class="mcq-footer-box">
       <div class="mcq-footer-left">
-        <a href="${escapeHtml(appState.mcq.footerWebUrl || '#')}" target="_blank">🌐 ${escapeHtml(appState.mcq.footerWebText || "www.rukminiprakashan.com")}</a>
-      </div>
-      <div class="mcq-footer-center">
-        ◆ ${escapeHtml(appState.mcq.footerExamText || "BIHAR POLICE CONSTABLE EXAM., TEST SERIES VOL.-1")} ◆
+        <span>${escapeHtml(footerText)} - Answer Key</span>
       </div>
       <div class="mcq-footer-right">
-        ◆ ${pageNum} ◆
+        <span>Page ${pageNum} of ${totalBookletPages}</span>
       </div>
     </div>
   `;
 
-  const inPageHeaderBanner = (appState.inPageBanners && appState.inPageBanners.headerBanner)
-    ? `<div class="mcq-inpage-banner"><img src="${appState.inPageBanners.headerBanner}" alt="Header Promo Banner"></div>`
-    : "";
-  const inPageFooterBanner = (appState.inPageBanners && appState.inPageBanners.footerBanner)
-    ? `<div class="mcq-inpage-banner"><img src="${appState.inPageBanners.footerBanner}" alt="Footer Promo Banner"></div>`
-    : "";
-
-  const answerKeySectionHtml = (isFirstSolutionPage && showAnswerKeyHere && answerKeyHtml)
-    ? answerKeyHtml
-    : "";
-
   sheet.innerHTML = `
     ${watermarkHtml}
     <div class="a4-sheet-inner">
-      ${topBannerHtml}
-      ${inPageHeaderBanner}
-      ${sectionHeaderHtml}
-      ${answerKeySectionHtml}
-      <div class="mcq-two-column-layout">
-        <div class="mcq-col mcq-col-left${chunk && chunk.leftFullPack ? " col-full-pack" : ""}">
-          ${leftHtml}
-        </div>
-        <div class="mcq-col-divider ${dividerClass}"></div>
-        <div class="mcq-col mcq-col-right${chunk && chunk.rightFullPack ? " col-full-pack" : ""}">
-          ${rightHtml}
-        </div>
-      </div>
-      ${inPageFooterBanner}
+      ${topSectionHtml}
+      ${columnsHtml}
       ${footerHtml}
     </div>
   `;
@@ -7072,6 +7266,14 @@ function syncInputsFromState() {
   setValue("select-mcq-opt-weight", appState.mcq.optionWeight || "500");
   setValue("select-mcq-solutions-display", (appState.mcq && appState.mcq.showSolutions) || "end");
   updateSolutionsToggleUI();
+  const currentExportMode = (appState.mcq && appState.mcq.exportMode) || localStorage.getItem("user_pdf_export_mode") || "questions-solutions";
+  setValue("select-mcq-default-export-mode", currentExportMode);
+  setValue("input-mcq-solutions-subject", (appState.mcq && appState.mcq.solutionsSubject) || "GK • GS •");
+  setValue("input-mcq-solutions-booklet-title", (appState.mcq && appState.mcq.solutionsBookletTitle) || "ANSWER KEY & SOLUTIONS");
+  setValue("input-mcq-solutions-duration", (appState.mcq && appState.mcq.duration) || "0.5 Hours");
+  setValue("input-mcq-solutions-maxmarks", (appState.mcq && appState.mcq.maxMarks) || "100");
+  setValue("select-mcq-solutions-columns", String((appState.mcq && appState.mcq.solutionsColumns) || 3));
+  updateExportDropdownUI(currentExportMode);
   setValue("select-mcq-pagination-mode", appState.mcq.paginationMode || "autofit");
   setValue("input-mcq-items-per-page", appState.mcq.itemsPerPage || 16);
   setText("val-mcq-items-per-page", String(appState.mcq.itemsPerPage || 16));
@@ -7344,28 +7546,103 @@ function toggleSidebarCollapse() {
 }
 
 // ==========================================
-// PRINT ENGINE TRIGGER
+// EXPORT MODE & PRINT ENGINE
+// (media_1796042115575_f3134851.png & earth_kik_7500_...pdf)
 // ==========================================
-function triggerPrintEngine() {
-  // Always auto-save current format, layout conditions & content before downloading PDF
+function updateExportDropdownUI(activeMode) {
+  if (!activeMode) activeMode = "questions-solutions";
+  const dropdown = document.getElementById("export-pdf-dropdown");
+  if (!dropdown) return;
+
+  const items = dropdown.querySelectorAll(".export-menu-item");
+  items.forEach(it => {
+    const mode = it.dataset.exportMode;
+    const checkEl = it.querySelector(".export-menu-check");
+    if (mode === activeMode) {
+      it.classList.add("active-mode");
+      if (checkEl) checkEl.classList.remove("hidden");
+    } else {
+      it.classList.remove("active-mode");
+      if (checkEl) checkEl.classList.add("hidden");
+    }
+  });
+
+  const select = document.getElementById("select-mcq-default-export-mode");
+  if (select && select.value !== activeMode) {
+    select.value = activeMode;
+  }
+}
+
+function triggerExportMode(exportMode) {
+  if (!exportMode) {
+    exportMode = localStorage.getItem("user_pdf_export_mode") || (appState.mcq && appState.mcq.exportMode) || "questions-solutions";
+  }
+
+  // Persist user's choice
+  localStorage.setItem("user_pdf_export_mode", exportMode);
+  if (appState.mcq) appState.mcq.exportMode = exportMode;
+
+  updateExportDropdownUI(exportMode);
+
+  // Close dropdown menu
+  const dropdown = document.getElementById("export-pdf-dropdown");
+  if (dropdown) dropdown.classList.add("hidden");
+
+  // Show status toast
+  const labels = {
+    "questions-solutions": "Exporting questions + solutions booklet...",
+    "questions-answerkey": "Exporting questions + answer key...",
+    "questions-only": "Exporting clean questions only...",
+    "solutions-only": "Exporting dedicated Answer Key & Solutions booklet...",
+    "answerkey-only": "Exporting compact Answer Key...",
+    "highlighted-answers": "Exporting PDF with highlighted answers..."
+  };
+  showToast(`📥 ${labels[exportMode] || "Preparing PDF export..."}`, "info");
+
   saveSettingsToStorage(false);
 
   if (appState.currentMode === "slide") {
     const orientation = (appState.slide && appState.slide.orientation) || "landscape";
     updateSlidePagePrintStyle(orientation);
-    showToast("📺 Opening Slide Print Dialog. Tip: Agar browser me Portrait dikhe, toh 'Landscape' aur 'Headers & Footers: Uncheck' karein for clean 100% full slide!", "info");
   } else {
     updateSlidePagePrintStyle("portrait");
-    showToast("Opening Print / Save as PDF dialog...", "info");
   }
 
-  // Make sure full document is fresh
-  renderDocument();
+  // Render document with the requested export mode
+  if (appState.currentMode === "mcq") {
+    renderMcqDocument(exportMode);
+  } else {
+    renderDocument();
+  }
 
-  // Small timeout to let DOM settle and webfonts render
   setTimeout(() => {
     window.print();
-  }, 250);
+  }, 280);
+}
+
+function triggerPrintEngine() {
+  if (appState.currentMode === "mcq") {
+    // Open dropdown or export active mode
+    const dropdown = document.getElementById("export-pdf-dropdown");
+    if (dropdown && dropdown.classList.contains("hidden")) {
+      dropdown.classList.remove("hidden");
+      return;
+    }
+    const savedMode = localStorage.getItem("user_pdf_export_mode") || (appState.mcq && appState.mcq.exportMode) || "questions-solutions";
+    triggerExportMode(savedMode);
+  } else {
+    saveSettingsToStorage(false);
+    if (appState.currentMode === "slide") {
+      const orientation = (appState.slide && appState.slide.orientation) || "landscape";
+      updateSlidePagePrintStyle(orientation);
+    } else {
+      updateSlidePagePrintStyle("portrait");
+    }
+    renderDocument();
+    setTimeout(() => {
+      window.print();
+    }, 250);
+  }
 }
 
 // ==========================================
@@ -7922,12 +8199,78 @@ function setupEventListeners() {
     });
   }
 
-  // Action Buttons
+  // Action Buttons & Dropdown Handlers (media_1796042115575_f3134851.png)
   const btnPrint = document.getElementById("btn-print-pdf");
-  if (btnPrint) btnPrint.addEventListener("click", triggerPrintEngine);
-
   const btnPrintHeader = document.getElementById("btn-print-header");
-  if (btnPrintHeader) btnPrintHeader.addEventListener("click", triggerPrintEngine);
+  const btnQuickExport = document.getElementById("btn-quick-export-dropdown");
+  const exportDropdown = document.getElementById("export-pdf-dropdown");
+
+  function toggleExportMenu(triggerBtn) {
+    if (!exportDropdown) return;
+    const isHidden = exportDropdown.classList.contains("hidden");
+    if (isHidden) {
+      if (triggerBtn === btnPrint) {
+        exportDropdown.classList.add("export-dropdown-up");
+        const wrapper = document.getElementById("wrapper-sidebar-export");
+        if (wrapper && exportDropdown.parentElement !== wrapper) {
+          wrapper.appendChild(exportDropdown);
+        }
+      } else {
+        exportDropdown.classList.remove("export-dropdown-up");
+        const headerWrapper = document.getElementById("wrapper-header-export");
+        if (headerWrapper && exportDropdown.parentElement !== headerWrapper) {
+          headerWrapper.appendChild(exportDropdown);
+        }
+      }
+      exportDropdown.classList.remove("hidden");
+    } else {
+      exportDropdown.classList.add("hidden");
+    }
+  }
+
+  if (btnPrint) {
+    btnPrint.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleExportMenu(btnPrint);
+    });
+  }
+
+  if (btnPrintHeader) {
+    btnPrintHeader.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleExportMenu(btnPrintHeader);
+    });
+  }
+
+  if (btnQuickExport) {
+    btnQuickExport.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleExportMenu(btnQuickExport);
+    });
+  }
+
+  // Dismiss dropdown when clicking outside
+  document.addEventListener("click", (e) => {
+    if (exportDropdown && !exportDropdown.classList.contains("hidden")) {
+      if (!exportDropdown.contains(e.target) && e.target !== btnPrint && e.target !== btnPrintHeader && e.target !== btnQuickExport) {
+        exportDropdown.classList.add("hidden");
+      }
+    }
+  });
+
+  // Dropdown options click handler: "JO SELECT KARENGE OHI DOWNALODS HONA CHAHIYE"
+  if (exportDropdown) {
+    const menuItems = exportDropdown.querySelectorAll(".export-menu-item");
+    menuItems.forEach(item => {
+      item.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const mode = item.dataset.exportMode;
+        if (mode) {
+          triggerExportMode(mode);
+        }
+      });
+    });
+  }
 
   // Dedicated Save Format Buttons across all studios and header
   const btnHeaderSave = document.getElementById("btn-header-save-format");
@@ -8225,6 +8568,23 @@ function setupEventListeners() {
   bindMcqInput("select-mcq-options-layout", "optionsLayout");
   bindMcqInput("select-mcq-qnum-color", "qNumColor");
   bindMcqInput("select-mcq-col-divider", "colDivider");
+  bindMcqInput("input-mcq-solutions-subject", "solutionsSubject");
+  bindMcqInput("input-mcq-solutions-booklet-title", "solutionsBookletTitle");
+  bindMcqInput("input-mcq-solutions-duration", "duration");
+  bindMcqInput("input-mcq-solutions-maxmarks", "maxMarks");
+  bindMcqInput("select-mcq-solutions-columns", "solutionsColumns", true);
+
+  const selectDefaultExport = document.getElementById("select-mcq-default-export-mode");
+  if (selectDefaultExport) {
+    selectDefaultExport.addEventListener("change", (e) => {
+      const mode = e.target.value;
+      localStorage.setItem("user_pdf_export_mode", mode);
+      if (!appState.mcq) appState.mcq = {};
+      appState.mcq.exportMode = mode;
+      updateExportDropdownUI(mode);
+      renderDocument();
+    });
+  }
 
   const checkAnswerKey = document.getElementById("check-mcq-answer-key");
   if (checkAnswerKey) {
@@ -8969,6 +9329,11 @@ function setupEventListeners() {
     }
     renderDocument();
   };
+
+  window.addEventListener("afterprint", () => {
+    // Restore clean live interactive document preview after print dialog closes
+    renderDocument();
+  });
 
   // Window resize handler for responsive dashboard & fit to screen
   window.addEventListener("resize", () => {
