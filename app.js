@@ -1204,7 +1204,7 @@ const DEFAULT_STATE = {
     fontSize: 11.5,
     paginationMode: "autofit", // "autofit" (100% full page pack) or "manual" (slider)
     itemsPerPage: 16,
-    itemSpacing: "justify", // "tight", "standard", "relaxed", "justify"
+    itemSpacing: "tight", // "tight", "standard", "relaxed"
     lineHeight: "1.35", // "1.25", "1.35", "1.48"
     outerFrame: "none", // "none", "single", "double"
     rawMcqContent: SAMPLE_MCQ_DATASETS.biharPolice,
@@ -3300,8 +3300,8 @@ function renderMcqDocument(renderModeOverride) {
   document.documentElement.style.setProperty("--mcq-line-height", `${appState.mcq.lineHeight || 1.35}`);
   document.documentElement.style.setProperty("--mcq-question-weight", appState.mcq.questionWeight || "700");
   document.documentElement.style.setProperty("--mcq-option-weight", appState.mcq.optionWeight || "500");
-  const spacingMap = { tight: "2.5px", standard: "4px", relaxed: "6px", justify: "3.5px" };
-  const itemSpacingVal = spacingMap[appState.mcq.itemSpacing] || "4px";
+  const spacingMap = { tight: "2px", standard: "3px", relaxed: "4.5px", justify: "2.5px" };
+  const itemSpacingVal = spacingMap[appState.mcq.itemSpacing] || "2.5px";
   document.documentElement.style.setProperty("--mcq-item-spacing", itemSpacingVal);
   document.documentElement.style.setProperty("--mcq-qnum-color", appState.mcq.qNumColor || "#dc2626");
 
@@ -3756,9 +3756,9 @@ function packMcqItemsAutoFit(items) {
 
   const fontSize = appState.mcq.fontSize || 11.5;
   const lineHeight = appState.mcq.lineHeight || 1.35;
-  const spacingMap = { tight: 2.5, standard: 4, relaxed: 6, justify: 3.5 };
-  const itemSpacingPx = spacingMap[appState.mcq.itemSpacing] || 4;
-  const stretchFullCols = Boolean(appState.mcq && appState.mcq.itemSpacing === "justify");
+  const spacingMap = { tight: 2, standard: 3, relaxed: 4.5, justify: 2.5 };
+  const itemSpacingPx = spacingMap[appState.mcq.itemSpacing] || 2.5;
+  const stretchFullCols = false; // Always preserve tight, natural, compact question spacing
   const dividerStyle = (appState.mcq && appState.mcq.colDivider) || "solid";
   const colWidthMm = dividerStyle === "none" ? "89mm" : "91.5mm";
 
@@ -4620,11 +4620,11 @@ function createMcqA4PageElement(pageChunk, pageNum, totalPages, isLastPage, allI
       ${headerHtml}
       ${inPageHeaderBanner}
       <div class="mcq-two-column-layout">
-        <div class="mcq-col mcq-col-left${pageChunk && pageChunk.leftFullPack ? " col-full-pack" : ""}">
+        <div class="mcq-col mcq-col-left">
           ${leftItemsHtml}
         </div>
         <div class="mcq-col-divider ${dividerClass}"></div>
-        <div class="mcq-col mcq-col-right${pageChunk && pageChunk.rightFullPack ? " col-full-pack" : ""}">
+        <div class="mcq-col mcq-col-right">
           ${rightItemsHtml}
         </div>
       </div>
@@ -7529,9 +7529,9 @@ function syncInputsFromState() {
       mcqItemsSlider.classList.add("hidden");
     }
   }
-  setValue("select-mcq-item-spacing", appState.mcq.itemSpacing || "justify");
-  const spacingTextMap = { tight: "Tight (2.5px)", standard: "Standard (4px)", relaxed: "Relaxed (6px)", justify: "Full-Page Stretch" };
-  setText("val-mcq-item-spacing", spacingTextMap[appState.mcq.itemSpacing] || "Full-Page Stretch");
+  setValue("select-mcq-item-spacing", (appState.mcq.itemSpacing === "justify" ? "tight" : (appState.mcq.itemSpacing || "tight")));
+  const spacingTextMap = { tight: "Tight (2.5px)", standard: "Standard (3.5px)", relaxed: "Relaxed (5px)", justify: "Tight (2.5px)" };
+  setText("val-mcq-item-spacing", spacingTextMap[appState.mcq.itemSpacing] || "Tight (2.5px)");
   setValue("select-mcq-line-height", appState.mcq.lineHeight || "1.35");
   setValue("select-mcq-outer-frame", appState.mcq.outerFrame || "none");
 
@@ -8906,8 +8906,8 @@ function setupEventListeners() {
       const spacing = e.target.value;
       if (!appState.mcq) appState.mcq = {};
       appState.mcq.itemSpacing = spacing;
-      const spacingTextMap = { tight: "Tight (2.5px)", standard: "Standard (4px)", relaxed: "Relaxed (6px)", justify: "Full-Page Stretch" };
-      setText("val-mcq-item-spacing", spacingTextMap[spacing] || "Standard (4px)");
+      const spacingTextMap = { tight: "Tight (2.5px)", standard: "Standard (3.5px)", relaxed: "Relaxed (5px)", justify: "Tight (2.5px)" };
+      setText("val-mcq-item-spacing", spacingTextMap[spacing] || "Tight (2.5px)");
       renderDocument();
     });
   }
