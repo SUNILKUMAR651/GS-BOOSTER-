@@ -1091,14 +1091,14 @@ sup {
   print-color-adjust: exact !important;
 }
 
-/* MCQ End-of-Test Solution Card (Authentic Exam Book Style - Image media_1796040539769_5770e9e3.jpg) */
+/* MCQ End-of-Test Solution Card & Granular Flow Sub-Items (Authentic Exam Book Style - Image media_1796046625122_bbba573e.jpg) */
 .mcq-end-solution-card {
-  margin-bottom: 3.5mm;
-  padding: 0 0 1.5mm 0;
-  border-bottom: 1px dashed #e2e8f0;
+  margin-bottom: 2.5mm;
+  padding: 0;
+  border-bottom: none;
   font-family: var(--mcq-font-family, var(--font-devanagari));
-  font-size: var(--mcq-font-size, 11px);
-  line-height: var(--mcq-line-height, 1.4);
+  font-size: var(--mcq-font-size, 10.5px);
+  line-height: var(--mcq-line-height, 1.34);
   break-inside: avoid !important;
   page-break-inside: avoid !important;
   -webkit-column-break-inside: avoid !important;
@@ -1109,25 +1109,51 @@ sup {
   margin-bottom: 0;
 }
 
+.mcq-sol-subitem {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: var(--mcq-font-family, var(--font-devanagari));
+  font-size: var(--mcq-font-size, 10.5px);
+  line-height: var(--mcq-line-height, 1.34);
+}
+
+.mcq-sol-subitem-head {
+  margin-top: 3.5px;
+  margin-bottom: 0;
+}
+
+.mcq-sol-subitem-head:first-child {
+  margin-top: 0;
+}
+
+.mcq-sol-subitem-point {
+  margin: 0;
+}
+
 .mcq-sol-head {
   display: flex;
-  align-items: baseline;
-  gap: 10px;
+  align-items: center;
+  gap: 7px;
   margin-bottom: 1.5px;
   line-height: 1.25;
 }
 
 .mcq-sol-qnum {
   font-weight: 800;
-  color: #000000;
-  font-size: 1.05em;
-  min-width: 14px;
+  color: #0f172a;
+  background-color: #f1f5f9;
+  font-size: 0.95em;
+  padding: 0.5px 4.5px;
+  border-radius: 2px;
+  border: 1px solid #e2e8f0;
+  display: inline-block;
+  line-height: 1.2;
 }
 
 .mcq-sol-ans {
-  font-weight: 700;
+  font-weight: 800;
   color: #15803d; /* Clean forest green from user photo */
-  font-size: 1em;
+  font-size: 0.95em;
   letter-spacing: 0.2px;
 }
 
@@ -1139,9 +1165,9 @@ sup {
 }
 
 .mcq-sol-label {
-  font-weight: 700;
+  font-weight: 800;
   color: #0f172a;
-  margin-right: 4px;
+  margin-right: 3px;
 }
 
 .mcq-sol-point {
@@ -1149,6 +1175,8 @@ sup {
   margin-top: 1.5px;
   line-height: inherit;
   text-align: justify;
+  word-break: break-word;
+  color: #1e293b;
 }
 
 .mcq-sol-point-first {
