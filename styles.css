@@ -31,7 +31,7 @@
   --mcq-font-family: 'Noto Sans Devanagari', 'Inter', sans-serif;
   --mcq-font-size: 11.5px;
   --mcq-line-height: 1.35;
-  --mcq-item-spacing: 2.5px;
+  --mcq-item-spacing: 4px;
   --mcq-qnum-color: #dc2626;
   --mcq-question-weight: 700;
   --mcq-option-weight: 500;
@@ -693,7 +693,7 @@ sup {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  justify-content: flex-start !important;
+  justify-content: flex-start;
   align-items: stretch;
   padding-bottom: 1.5mm;
   overflow: visible;
@@ -728,7 +728,7 @@ sup {
   break-inside: avoid;
   page-break-inside: avoid;
   -webkit-column-break-inside: avoid;
-  margin-bottom: var(--mcq-item-spacing, 2.5px);
+  margin-bottom: var(--mcq-item-spacing, 4px);
   font-family: var(--mcq-font-family, var(--font-devanagari));
   font-size: var(--mcq-font-size, 11.5px);
   line-height: var(--mcq-line-height, 1.35);
@@ -1091,14 +1091,14 @@ sup {
   print-color-adjust: exact !important;
 }
 
-/* MCQ End-of-Test Solution Card & Granular Flow Sub-Items (Authentic Exam Book Style - Image media_1796046625122_bbba573e.jpg) */
+/* MCQ End-of-Test Solution Card (Authentic Exam Book Style - Image media_1796040539769_5770e9e3.jpg) */
 .mcq-end-solution-card {
-  margin-bottom: 2.5mm;
-  padding: 0;
-  border-bottom: none;
+  margin-bottom: 3.5mm;
+  padding: 0 0 1.5mm 0;
+  border-bottom: 1px dashed #e2e8f0;
   font-family: var(--mcq-font-family, var(--font-devanagari));
-  font-size: var(--mcq-font-size, 10.5px);
-  line-height: var(--mcq-line-height, 1.34);
+  font-size: var(--mcq-font-size, 11px);
+  line-height: var(--mcq-line-height, 1.4);
   break-inside: avoid !important;
   page-break-inside: avoid !important;
   -webkit-column-break-inside: avoid !important;
@@ -1109,51 +1109,25 @@ sup {
   margin-bottom: 0;
 }
 
-.mcq-sol-subitem {
-  width: 100%;
-  box-sizing: border-box;
-  font-family: var(--mcq-font-family, var(--font-devanagari));
-  font-size: var(--mcq-font-size, 10.5px);
-  line-height: var(--mcq-line-height, 1.34);
-}
-
-.mcq-sol-subitem-head {
-  margin-top: 3.5px;
-  margin-bottom: 0;
-}
-
-.mcq-sol-subitem-head:first-child {
-  margin-top: 0;
-}
-
-.mcq-sol-subitem-point {
-  margin: 0;
-}
-
 .mcq-sol-head {
   display: flex;
-  align-items: center;
-  gap: 7px;
+  align-items: baseline;
+  gap: 10px;
   margin-bottom: 1.5px;
   line-height: 1.25;
 }
 
 .mcq-sol-qnum {
   font-weight: 800;
-  color: #0f172a;
-  background-color: #f1f5f9;
-  font-size: 0.95em;
-  padding: 0.5px 4.5px;
-  border-radius: 2px;
-  border: 1px solid #e2e8f0;
-  display: inline-block;
-  line-height: 1.2;
+  color: #000000;
+  font-size: 1.05em;
+  min-width: 14px;
 }
 
 .mcq-sol-ans {
-  font-weight: 800;
+  font-weight: 700;
   color: #15803d; /* Clean forest green from user photo */
-  font-size: 0.95em;
+  font-size: 1em;
   letter-spacing: 0.2px;
 }
 
@@ -1165,9 +1139,9 @@ sup {
 }
 
 .mcq-sol-label {
-  font-weight: 800;
+  font-weight: 700;
   color: #0f172a;
-  margin-right: 3px;
+  margin-right: 4px;
 }
 
 .mcq-sol-point {
@@ -1175,8 +1149,6 @@ sup {
   margin-top: 1.5px;
   line-height: inherit;
   text-align: justify;
-  word-break: break-word;
-  color: #1e293b;
 }
 
 .mcq-sol-point-first {
@@ -1914,6 +1886,7 @@ sup {
 
 /* Full-Column Clean Bottom Fill (only on full columns so Q+A fill down to footer cleanly) */
 .gs-col.col-full-pack,
+.mcq-col.col-full-pack,
 .book-col.col-full-pack {
   justify-content: space-between;
   padding-bottom: 2mm;
@@ -2945,6 +2918,7 @@ sup {
     print-color-adjust: exact !important;
   }
   .gs-col.col-full-pack,
+  .mcq-col.col-full-pack,
   .book-col.col-full-pack {
     justify-content: space-between !important;
     padding-bottom: 2mm !important;
