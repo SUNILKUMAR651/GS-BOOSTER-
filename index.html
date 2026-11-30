@@ -1423,12 +1423,12 @@
                 <span class="text-[9px] bg-red-600 text-white px-1.5 py-0.2 rounded font-bold">NEW</span>
               </label>
               <select id="select-mcq-solutions-display" class="w-full text-xs p-2 border border-red-300 rounded bg-white font-semibold text-slate-800">
-                <option value="end" selected>📄 Solutions at End of Test (Real Exam Book Style: Questions First + Answer Key + Detailed Solutions at End)</option>
+                <option value="end" selected>📄 Show Solutions at End of Test (Detailed Solutions: Same-to-Same Format)</option>
                 <option value="below">💡 Show Below Each Question (Practice Set Mode)</option>
                 <option value="hide">🙈 Hide Solutions (Questions &amp; Answer Key Only)</option>
               </select>
               <p class="text-[10px] text-slate-500 mt-1.5">
-                Automatically formats solutions/explanations with red badge, clean borders, and bullet points. Never overlaps options!
+                Authentic test series formatting: Question number, Ans: (B) in green, bold Solution: label, and numbered multi-line points! Hide or show anytime with 1 click.
               </p>
             </div>
 
@@ -2512,6 +2512,12 @@
           </button>
           <button id="btn-quick-download-doc" class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition shadow-sm cursor-pointer" title="Download as Word Document (.doc)">
             <span>📄 Word (.doc)</span>
+          </button>
+          
+          <!-- Quick Solutions Visibility Toggle Button (Show/Hide) -->
+          <button id="btn-quick-toggle-solutions" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition shadow-sm cursor-pointer" title="Toggle Show/Hide Solutions">
+            <span id="btn-quick-toggle-solutions-icon">💡</span>
+            <span id="btn-quick-toggle-solutions-text">Solutions: Showing</span>
           </button>
 
           <!-- Live Question Search Bar -->

@@ -4207,17 +4207,18 @@ function createMcqDomElement(item) {
   }
 
   let solutionHtml = "";
-  const showInlineSolutions = !(appState.mcq && (appState.mcq.showSolutions === "hide" || appState.mcq.showSolutions === "end"));
+  const showInlineSolutions = Boolean(appState.mcq && appState.mcq.showSolutions === "below");
   if (item.solution && showInlineSolutions) {
-    const formattedSol = highlightFormattedText(item.solution);
-    solutionHtml =
-      '<div class="mcq-solution-box">' +
-      '<div class="mcq-solution-header">' +
-      (item.answer ? '<span class="mcq-solution-ans-badge">उत्तर : (' + escapeHtml(item.answer) + ')</span>' : '') +
-      '<span class="mcq-solution-title">💡 व्याख्या / Solution :</span>' +
-      '</div>' +
-      '<div class="mcq-solution-body">' + formattedSol + '</div>' +
-      '</div>';
+    const cleanAns = (item.answer || "").replace(/^\(+|\)+$/g, "").trim();
+    const solBodyHtml = formatMcqSolutionHtml(item.solution || "");
+    solutionHtml = `
+      <div class="mcq-solution-box">
+        <div class="mcq-sol-head">
+          ${cleanAns ? `<span class="mcq-sol-ans">Ans: (${escapeHtml(cleanAns)})</span>` : ""}
+        </div>
+        ${solBodyHtml}
+      </div>
+    `;
   }
 
   div.innerHTML =
@@ -4424,20 +4425,96 @@ function createMcqA4PageElement(pageChunk, pageNum, totalPages, isLastPage, allI
 }
 
 /**
- * Creates individual solution card DOM element for End-of-Test detailed solutions (Image 4)
+ * Splits raw solution text into individual sequential points (1 ... 2 ... 3 ...) or lines
+ * perfectly matching authentic test series publications (Image media_1796040539769_5770e9e3.jpg)
+ */
+function splitMcqSolutionPoints(text) {
+  if (!text) return [];
+  let cleaned = text.trim();
+  // Strip leading Ans: (X) / उत्तर: X if already present
+  cleaned = cleaned.replace(/^(?:Ans(?:wer)?|उत्तर|Key)\s*[:\-\—\=]?\s*\(?[A-Ea-e1-5]\)?\s*/i, "");
+  // Strip leading Solution: / व्याख्या: / Explanation: / Exp: / विस्तृत हल: / हल:
+  // Note: 'हल' requires colon or dash to prevent matching words like 'हल्दीघाटी'
+  cleaned = cleaned.replace(/^(?:(?:Solution|व्याख्या|Explanation|Exp|विस्तृत\s*हल)\s*[:\-\—]?|हल\s*[:\-\—])\s*/i, "");
+  cleaned = cleaned.trim();
+  if (!cleaned) return [];
+
+  const rawLines = cleaned.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+  if (rawLines.length > 1) {
+    return rawLines;
+  }
+
+  // Single line: check for sequential inline points (1 ... 2 ... 3 ... or 1. ... 2. ...)
+  const startMatch = cleaned.match(/^(?:(?:\(|\[)?1(?:\.|\)|\]|\-|\:)?\s+)/);
+  if (startMatch) {
+    const points = [];
+    let currentNum = 1;
+    let remaining = cleaned;
+
+    while (remaining) {
+      const nextNum = currentNum + 1;
+      const nextRegex = new RegExp('(?:[।\\.\\?\\!\\n\\r]\\s*|\\s+)(?:\\(|\\[)?' + nextNum + '(?:\\.|\\)|\\]|\\-|\\:)?\\s+');
+      const match = remaining.match(nextRegex);
+      if (match) {
+        let pointText = remaining.substring(0, match.index).trim();
+        if (match[0].startsWith('।') || match[0].startsWith('.') || match[0].startsWith('?') || match[0].startsWith('!')) {
+          pointText += match[0][0];
+        }
+        points.push(pointText);
+        const numStartOffset = match[0].search(new RegExp('(?:\\(|\\[)?' + nextNum));
+        remaining = match[0].substring(numStartOffset).trim() + ' ' + remaining.substring(match.index + match[0].length).trim();
+        currentNum = nextNum;
+      } else {
+        points.push(remaining.trim());
+        break;
+      }
+    }
+    if (points.length >= 2) return points;
+  }
+
+  return [cleaned];
+}
+
+/**
+ * Formats detailed solution body with bold "Solution:" and multi-line points (Same-to-Same format)
+ */
+function formatMcqSolutionHtml(rawSol) {
+  const points = splitMcqSolutionPoints(rawSol);
+  if (!points || points.length === 0) return "";
+
+  const htmlPoints = points.map((pt, idx) => {
+    const isFirst = (idx === 0);
+    const safeText = highlightFormattedText(pt);
+    if (isFirst) {
+      return `<div class="mcq-sol-point mcq-sol-point-first"><strong class="mcq-sol-label">Solution:</strong> <span class="mcq-sol-point-text">${safeText}</span></div>`;
+    }
+    return `<div class="mcq-sol-point"><span class="mcq-sol-point-text">${safeText}</span></div>`;
+  });
+
+  return `<div class="mcq-sol-body">${htmlPoints.join("")}</div>`;
+}
+
+/**
+ * Creates individual solution card DOM element for End-of-Test detailed solutions (Image media_1796040539769_5770e9e3.jpg)
+ * Format:
+ * 4  Ans: (B)
+ * Solution: 1 हल्दीघाटी का युद्ध 18 जून 1576 को...
+ * 2 इस युद्ध में महाराणा प्रताप की सेना...
  */
 function createMcqSolutionCardDom(item) {
   const div = document.createElement("div");
   div.className = "mcq-end-solution-card gs-document-font";
   const qNum = item.qNum;
-  const ans = item.answer || "";
-  const solText = highlightFormattedText(item.solution || "");
+  const cleanAns = (item.answer || "").replace(/^\(+|\)+$/g, "").trim();
+  const solBodyHtml = formatMcqSolutionHtml(item.solution || "");
+
   div.innerHTML = `
-    <div class="mcq-end-solution-head">
-      <span class="mcq-end-sol-num" style="color: ${escapeHtml(appState.mcq.qNumColor || '#dc2626')};">${qNum}.</span>
-      ${ans ? `<span class="mcq-end-sol-badge">(${escapeHtml(ans)})</span>` : ""}
+    <div class="mcq-sol-head">
+      <span class="mcq-sol-qnum">${qNum}</span>
+      ${cleanAns ? `<span class="mcq-sol-ans">Ans: (${escapeHtml(cleanAns)})</span>` : ""}
     </div>
-    <div class="mcq-end-solution-body">${solText}</div>
+    ${solBodyHtml}
   `;
   return div;
 }
@@ -6864,6 +6941,30 @@ function syncWatermarkPreviewUI(prefix, logoUrl) {
   }
 }
 
+function updateSolutionsToggleUI() {
+  const btn = document.getElementById("btn-quick-toggle-solutions");
+  const icon = document.getElementById("btn-quick-toggle-solutions-icon");
+  const text = document.getElementById("btn-quick-toggle-solutions-text");
+  const select = document.getElementById("select-mcq-solutions-display");
+  if (!btn) return;
+
+  const mode = (appState.mcq && appState.mcq.showSolutions) || "end";
+  if (mode === "hide") {
+    btn.className = "hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-600 hover:bg-slate-700 text-white rounded-lg text-xs font-bold transition shadow-sm cursor-pointer";
+    if (icon) icon.textContent = "🙈";
+    if (text) text.textContent = "Solutions: Hidden";
+    btn.title = "Solutions currently HIDDEN. Click to Show Solutions at end of test";
+  } else {
+    btn.className = "hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition shadow-sm cursor-pointer";
+    if (icon) icon.textContent = "💡";
+    if (text) text.textContent = "Solutions: Showing";
+    btn.title = "Solutions currently SHOWING. Click to Hide Solutions";
+  }
+  if (select && select.value !== mode) {
+    select.value = mode;
+  }
+}
+
 function syncInputsFromState() {
   // Mode selection & view
   updateModeView(appState.currentMode || "pointer");
@@ -6970,6 +7071,7 @@ function syncInputsFromState() {
   setValue("select-mcq-q-weight", appState.mcq.questionWeight || "700");
   setValue("select-mcq-opt-weight", appState.mcq.optionWeight || "500");
   setValue("select-mcq-solutions-display", (appState.mcq && appState.mcq.showSolutions) || "end");
+  updateSolutionsToggleUI();
   setValue("select-mcq-pagination-mode", appState.mcq.paginationMode || "autofit");
   setValue("input-mcq-items-per-page", appState.mcq.itemsPerPage || 16);
   setText("val-mcq-items-per-page", String(appState.mcq.itemsPerPage || 16));
@@ -6981,9 +7083,9 @@ function syncInputsFromState() {
       mcqItemsSlider.classList.add("hidden");
     }
   }
-  setValue("select-mcq-item-spacing", appState.mcq.itemSpacing || "standard");
+  setValue("select-mcq-item-spacing", appState.mcq.itemSpacing || "justify");
   const spacingTextMap = { tight: "Tight (2.5px)", standard: "Standard (4px)", relaxed: "Relaxed (6px)", justify: "Full-Page Stretch" };
-  setText("val-mcq-item-spacing", spacingTextMap[appState.mcq.itemSpacing] || "Standard (4px)");
+  setText("val-mcq-item-spacing", spacingTextMap[appState.mcq.itemSpacing] || "Full-Page Stretch");
   setValue("select-mcq-line-height", appState.mcq.lineHeight || "1.35");
   setValue("select-mcq-outer-frame", appState.mcq.outerFrame || "none");
 
@@ -8756,7 +8858,25 @@ function setupEventListeners() {
     selectSolutions.addEventListener("change", (e) => {
       if (!appState.mcq) appState.mcq = {};
       appState.mcq.showSolutions = e.target.value;
+      updateSolutionsToggleUI();
       renderDocument();
+      saveSettings();
+    });
+  }
+
+  // Quick Solutions Visibility Toggle Button (Top Preview Bar)
+  const btnQuickToggleSol = document.getElementById("btn-quick-toggle-solutions");
+  if (btnQuickToggleSol) {
+    btnQuickToggleSol.addEventListener("click", () => {
+      if (!appState.mcq) appState.mcq = {};
+      if (appState.mcq.showSolutions === "hide") {
+        appState.mcq.showSolutions = "end";
+      } else {
+        appState.mcq.showSolutions = "hide";
+      }
+      updateSolutionsToggleUI();
+      renderDocument();
+      saveSettings();
     });
   }
 

@@ -1091,14 +1091,14 @@ sup {
   print-color-adjust: exact !important;
 }
 
-/* MCQ End-of-Test Solution Card (Image 4) */
+/* MCQ End-of-Test Solution Card (Authentic Exam Book Style - Image media_1796040539769_5770e9e3.jpg) */
 .mcq-end-solution-card {
-  margin-bottom: 4px;
-  padding: 2.5px 0 3.5px 0;
-  border-bottom: 1px dashed #cbd5e1;
+  margin-bottom: 3.5mm;
+  padding: 0 0 1.5mm 0;
+  border-bottom: 1px dashed #e2e8f0;
   font-family: var(--mcq-font-family, var(--font-devanagari));
   font-size: var(--mcq-font-size, 11px);
-  line-height: var(--mcq-line-height, 1.35);
+  line-height: var(--mcq-line-height, 1.4);
   break-inside: avoid !important;
   page-break-inside: avoid !important;
   -webkit-column-break-inside: avoid !important;
@@ -1106,42 +1106,85 @@ sup {
 
 .mcq-end-solution-card:last-child {
   border-bottom: none;
+  margin-bottom: 0;
 }
 
-.mcq-end-solution-head {
-  display: inline;
+.mcq-sol-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 1.5px;
+  line-height: 1.25;
+}
+
+.mcq-sol-qnum {
   font-weight: 800;
+  color: #000000;
+  font-size: 1.05em;
+  min-width: 14px;
+}
+
+.mcq-sol-ans {
+  font-weight: 700;
+  color: #15803d; /* Clean forest green from user photo */
+  font-size: 1em;
+  letter-spacing: 0.2px;
+}
+
+.mcq-sol-body {
+  color: #0f172a;
+  font-weight: var(--mcq-option-weight, 500);
+  line-height: inherit;
+  word-break: break-word;
+}
+
+.mcq-sol-label {
+  font-weight: 700;
+  color: #0f172a;
   margin-right: 4px;
 }
 
+.mcq-sol-point {
+  display: block;
+  margin-top: 1.5px;
+  line-height: inherit;
+  text-align: justify;
+}
+
+.mcq-sol-point-first {
+  margin-top: 0;
+}
+
+.mcq-sol-point-text {
+  display: inline;
+}
+
+/* Backward-compatibility aliases */
+.mcq-end-solution-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 1.5px;
+}
+
 .mcq-end-sol-num {
-  font-weight: 900;
-  color: var(--mcq-qnum-color, #dc2626);
+  font-weight: 800;
+  color: #000000;
   font-size: 1.05em;
-  margin-right: 2px;
 }
 
 .mcq-end-sol-badge {
-  display: inline-block;
-  background-color: #dc2626 !important;
-  color: #ffffff !important;
-  font-weight: 900;
-  padding: 0.2px 4px;
-  border-radius: 2px;
-  font-size: 0.9em;
-  letter-spacing: 0.2px;
-  vertical-align: baseline;
-  -webkit-print-color-adjust: exact !important;
-  print-color-adjust: exact !important;
+  font-weight: 700;
+  color: #15803d;
+  background: transparent !important;
+  font-size: 1em;
 }
 
 .mcq-end-solution-body {
-  display: inline;
+  display: block;
   color: #0f172a;
   font-weight: var(--mcq-option-weight, 500);
-  text-align: justify;
   line-height: inherit;
-  word-break: break-word;
 }
 
 /* ==========================================================================
@@ -2623,6 +2666,21 @@ sup {
     color: #ffffff !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+  }
+  .mcq-sol-ans {
+    color: #15803d !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .mcq-sol-qnum {
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .mcq-end-solution-card {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    -webkit-column-break-inside: avoid !important;
   }
 
   /* Preserve Book & Notes Studio styles in print */
