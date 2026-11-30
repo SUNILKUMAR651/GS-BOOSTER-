@@ -1566,14 +1566,31 @@ let isTranslating = false;
 async function translateSingleText(text, fromLang, toLang) {
   if (!text || !text.trim()) return text;
   const clean = text.trim();
-  const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(clean)}&langpair=${fromLang}|${toLang}`;
 
+  // 1. Google GTX Endpoint (Ultra-fast, accurate, no API key required, no daily limit)
   try {
+    const gtxUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${fromLang}&tl=${toLang}&dt=t&q=${encodeURIComponent(clean)}`;
+    const res = await fetch(gtxUrl);
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data) && Array.isArray(data[0])) {
+        const trans = data[0].map(item => item[0]).join("");
+        if (trans && trans.trim()) return trans;
+      }
+    }
+  } catch (err) {
+    // Continue to fallback
+  }
+
+  // 2. Fallback to MyMemory
+  try {
+    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(clean)}&langpair=${fromLang}|${toLang}`;
     const res = await fetch(url);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    if (data && data.responseData && data.responseData.translatedText) {
-      return data.responseData.translatedText;
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.responseData && data.responseData.translatedText) {
+        return data.responseData.translatedText;
+      }
     }
   } catch (err) {
     console.warn("Translation fallback for:", clean, err);
@@ -1715,6 +1732,165 @@ async function convertLanguageBatch(fromLang, toLang) {
     showToast("Translation error. Please check your internet connection.", "error");
   } finally {
     isTranslating = false;
+    if (badge) badge.classList.add("hidden");
+    if (btnEn) btnEn.disabled = false;
+    if (btnHi) btnHi.disabled = false;
+  }
+}
+
+// ==========================================
+// 1-CLICK MCQ LANGUAGE TRANSLATOR ENGINE
+// ==========================================
+let isMcqTranslating = false;
+
+async function translateMcqLine(line, fromLang, toLang) {
+  const trimmed = line.trim();
+  if (!trimmed) return line;
+
+  // 1. Answer lines (e.g. "Ans: B", "उत्तर: (B)", "Answer: C")
+  const ansMatch = trimmed.match(/^(?:Ans(?:wer)?|उत्तर)\s*[:\-]\s*(\(?[A-Da-d1-4]\)?)/i);
+  if (ansMatch) {
+    const prefix = (toLang === "hi") ? "उत्तर:" : "Ans:";
+    return `${prefix} ${ansMatch[1]}`;
+  }
+
+  // 2. Solution header
+  if (/^(?:व्याख्या|हल|solution|explanation|exp|विस्तृत\s*हल|स्पष्टीकरण)\s*[:\-]?$/i.test(trimmed)) {
+    return (toLang === "hi") ? "व्याख्या:" : "Solution:";
+  }
+
+  // 3. Option lines with parentheses e.g. "(A) option 1 (B) option 2"
+  const optRegex = /\(([A-Da-d1-4])\)\s*(.*?)(?=\s*\([A-Da-d1-4]\)|$)/g;
+  const optMatches = [...trimmed.matchAll(optRegex)];
+  if (optMatches.length > 0) {
+    let reconstructed = "";
+    for (const m of optMatches) {
+      const label = m[1].toUpperCase();
+      const optText = m[2].trim();
+      const transOpt = await translateSingleText(optText, fromLang, toLang);
+      reconstructed += `(${label}) ${transOpt}  `;
+    }
+    return reconstructed.trim();
+  }
+
+  // 3b. Single option without parentheses e.g. "A. option" or "A) option"
+  const singleOptMatch = trimmed.match(/^([A-Da-d1-4][\.\)])\s+(.*)/);
+  if (singleOptMatch) {
+    const label = singleOptMatch[1];
+    const optText = singleOptMatch[2].trim();
+    const transOpt = await translateSingleText(optText, fromLang, toLang);
+    return `${label} ${transOpt}`;
+  }
+
+  // 4. Question number prefix e.g. "1. " or "Q.1 " or "Q1. " or "प्रश्न 1. "
+  const qNumMatch = trimmed.match(/^((?:(?:Q\.?|Question|प्रश्न|प्र\.)\s*)?\d+[\.\)\:\-]?\s+)(.*)/i);
+  if (qNumMatch) {
+    const prefix = qNumMatch[1];
+    const qBody = qNumMatch[2];
+    const transBody = await translateSingleText(qBody, fromLang, toLang);
+    return `${prefix}${transBody}`;
+  }
+
+  // 5. Solution numbered point e.g. "1 " or "2 " or bullets "• "
+  const solPointMatch = trimmed.match(/^(\d+\s+|[•\-\*]\s+)(.*)/);
+  if (solPointMatch) {
+    const pfx = solPointMatch[1];
+    const body = solPointMatch[2];
+    const transBody = await translateSingleText(body, fromLang, toLang);
+    return `${pfx}${transBody}`;
+  }
+
+  // Default: translate entire line
+  return await translateSingleText(trimmed, fromLang, toLang);
+}
+
+async function convertMcqLanguageBatch(fromLang, toLang) {
+  if (isMcqTranslating) return;
+
+  const raw = (appState.mcq && appState.mcq.rawMcqContent) || getValue("textarea-mcq-content");
+  if (!raw || !raw.trim()) {
+    showToast("Please enter or load some MCQ questions first!", "error");
+    return;
+  }
+
+  isMcqTranslating = true;
+  const badge = document.getElementById("mcq-trans-status-badge");
+  const btnEn = document.getElementById("btn-mcq-trans-to-en");
+  const btnHi = document.getElementById("btn-mcq-trans-to-hi");
+
+  if (badge) {
+    badge.classList.remove("hidden");
+    badge.innerText = "Starting translation...";
+  }
+  if (btnEn) btnEn.disabled = true;
+  if (btnHi) btnHi.disabled = true;
+
+  try {
+    const lines = raw.split(/\r?\n/);
+    const nonEmptyCount = lines.filter(l => l.trim().length > 0).length;
+    let completed = 0;
+
+    const concurrency = 4;
+    const results = new Array(lines.length);
+    let currentIndex = 0;
+
+    async function worker() {
+      while (currentIndex < lines.length) {
+        const idx = currentIndex++;
+        const line = lines[idx];
+        if (!line || !line.trim()) {
+          results[idx] = line;
+          continue;
+        }
+
+        try {
+          results[idx] = await translateMcqLine(line, fromLang, toLang);
+        } catch (e) {
+          results[idx] = line;
+        }
+
+        completed++;
+        if (badge) {
+          badge.innerText = `Translating: ${completed}/${nonEmptyCount}...`;
+        }
+      }
+    }
+
+    const workers = [];
+    for (let w = 0; w < concurrency; w++) {
+      workers.push(worker());
+    }
+    await Promise.all(workers);
+
+    const translatedText = results.join("\n");
+    if (!appState.mcq) appState.mcq = {};
+    appState.mcq.rawMcqContent = translatedText;
+    setValue("textarea-mcq-content", translatedText);
+
+    // Smartly update exam title if standard
+    if (toLang === "en") {
+      if (appState.mcq.examTitle && appState.mcq.examTitle.includes("बिहार पुलिस")) {
+        appState.mcq.examTitle = "Bihar Police Constable Exam.";
+        setValue("input-mcq-exam-title", appState.mcq.examTitle);
+      }
+    } else {
+      if (appState.mcq.examTitle && appState.mcq.examTitle.includes("Bihar Police")) {
+        appState.mcq.examTitle = "बिहार पुलिस विशेष अभ्यास परीक्षा";
+        setValue("input-mcq-exam-title", appState.mcq.examTitle);
+      }
+    }
+
+    try {
+      localStorage.setItem("gs_mcq_raw_content", translatedText);
+    } catch (e) {}
+
+    renderDocument();
+    showToast(`✅ Successfully translated MCQs to ${toLang === "en" ? "English" : "हिन्दी"}!`, "success");
+  } catch (err) {
+    console.error("MCQ translation failed:", err);
+    showToast("Translation error occurred. Please try again.", "error");
+  } finally {
+    isMcqTranslating = false;
     if (badge) badge.classList.add("hidden");
     if (btnEn) btnEn.disabled = false;
     if (btnHi) btnHi.disabled = false;
@@ -4766,66 +4942,41 @@ function packMcqSolutionsAutoFit(solutionItems, answerKeyOnFirstPageHeightPx = 0
     const pageCapacity = isFirstPage ? firstPageMaxColHeight : defaultMaxColHeight;
 
     if (numCols === 3) {
-      let bestCount = 1;
-      let bestS1 = 1;
-      let bestS2 = 1;
-      let bestH1 = itemHeights[itemIdx] || 40;
-      let bestH2 = 0;
-      let bestH3 = 0;
-      let bestDiff = Infinity;
-
-      for (let count = 1; itemIdx + count <= solutionItems.length; count++) {
-        const slice = itemHeights.slice(itemIdx, itemIdx + count);
-        const totalH = slice.reduce((a, b) => a + b, 0);
-        if (totalH > 3 * pageCapacity && count > 3) break;
-
-        let feasible = false;
-        let optS1 = 1, optS2 = 1, optDiff = Infinity;
-        let optH1 = 0, optH2 = 0, optH3 = 0;
-
-        for (let s1 = 1; s1 <= count; s1++) {
-          const h1 = slice.slice(0, s1).reduce((a, b) => a + b, 0);
-          if (h1 > pageCapacity) break;
-
-          for (let s2 = s1; s2 <= count; s2++) {
-            const h2 = slice.slice(s1, s2).reduce((a, b) => a + b, 0);
-            if (h2 > pageCapacity) break;
-
-            const h3 = slice.slice(s2).reduce((a, b) => a + b, 0);
-            if (h3 <= pageCapacity) {
-              feasible = true;
-              const maxH = Math.max(h1, h2, h3);
-              const minH = Math.min(h1, h2, h3);
-              const diff = maxH - minH;
-              if (diff < optDiff) {
-                optDiff = diff;
-                optS1 = s1;
-                optS2 = s2;
-                optH1 = h1;
-                optH2 = h2;
-                optH3 = h3;
-              }
-            }
-          }
-        }
-
-        if (feasible) {
-          bestCount = count;
-          bestS1 = optS1;
-          bestS2 = optS2;
-          bestH1 = optH1;
-          bestH2 = optH2;
-          bestH3 = optH3;
-          bestDiff = optDiff;
-        } else if (count > 3) {
+      // Column 1 fills sequentially from top to bottom
+      const col1Items = [];
+      let h1 = 0;
+      while (itemIdx < solutionItems.length) {
+        const h = itemHeights[itemIdx] || 40;
+        if (col1Items.length > 0 && h1 + h > pageCapacity) {
           break;
         }
+        h1 += h;
+        col1Items.push(solutionItems[itemIdx++]);
       }
 
-      const slice = solutionItems.slice(itemIdx, itemIdx + bestCount);
-      const col1Items = slice.slice(0, bestS1);
-      const col2Items = slice.slice(bestS1, bestS2);
-      const col3Items = slice.slice(bestS2);
+      // Column 2 fills sequentially from top to bottom
+      const col2Items = [];
+      let h2 = 0;
+      while (itemIdx < solutionItems.length) {
+        const h = itemHeights[itemIdx] || 40;
+        if (col2Items.length > 0 && h2 + h > pageCapacity) {
+          break;
+        }
+        h2 += h;
+        col2Items.push(solutionItems[itemIdx++]);
+      }
+
+      // Column 3 fills sequentially from top to bottom
+      const col3Items = [];
+      let h3 = 0;
+      while (itemIdx < solutionItems.length) {
+        const h = itemHeights[itemIdx] || 40;
+        if (col3Items.length > 0 && h3 + h > pageCapacity) {
+          break;
+        }
+        h3 += h;
+        col3Items.push(solutionItems[itemIdx++]);
+      }
 
       pages.push({
         numCols: 3,
@@ -4834,77 +4985,46 @@ function packMcqSolutionsAutoFit(solutionItems, answerKeyOnFirstPageHeightPx = 0
         col3Items,
         leftItems: col1Items,
         rightItems: col2Items.concat(col3Items),
-        h1: bestH1,
-        h2: bestH2,
-        h3: bestH3
+        h1,
+        h2,
+        h3
       });
-
-      itemIdx += bestCount;
     } else {
-      // 2-column balancing
-      let bestCount = 1;
-      let bestSplit = 1;
-      let bestDiff = Infinity;
-      let bestLH = itemHeights[itemIdx] || 40;
-      let bestRH = 0;
-
-      for (let count = 1; itemIdx + count <= solutionItems.length; count++) {
-        const sliceHeights = itemHeights.slice(itemIdx, itemIdx + count);
-        const totalH = sliceHeights.reduce((a, b) => a + b, 0);
-
-        if (totalH > 2 * pageCapacity && count > 1) {
+      // 2-column mode: Left column fills completely first, then Right column fills
+      const col1Items = [];
+      let h1 = 0;
+      while (itemIdx < solutionItems.length) {
+        const h = itemHeights[itemIdx] || 40;
+        if (col1Items.length > 0 && h1 + h > pageCapacity) {
           break;
         }
-
-        let feasible = false;
-        let optM = 1;
-        let optLH = 0;
-        let optRH = 0;
-        let optDiff = Infinity;
-        let curLH = 0;
-
-        for (let m = 1; m <= count; m++) {
-          curLH += sliceHeights[m - 1];
-          const curRH = totalH - curLH;
-          if (curLH <= pageCapacity && curRH <= pageCapacity) {
-            feasible = true;
-            const diff = Math.abs(curLH - curRH);
-            if (diff < optDiff) {
-              optDiff = diff;
-              optM = m;
-              optLH = curLH;
-              optRH = curRH;
-            }
-          }
-        }
-
-        if (feasible) {
-          bestCount = count;
-          bestSplit = optM;
-          bestDiff = optDiff;
-          bestLH = optLH;
-          bestRH = optRH;
-        } else if (count > 1) {
-          break;
-        }
+        h1 += h;
+        col1Items.push(solutionItems[itemIdx++]);
       }
 
-      const slice = solutionItems.slice(itemIdx, itemIdx + bestCount);
-      const leftItems = slice.slice(0, bestSplit);
-      const rightItems = slice.slice(bestSplit);
+      const col2Items = [];
+      let h2 = 0;
+      while (itemIdx < solutionItems.length) {
+        const h = itemHeights[itemIdx] || 40;
+        if (col2Items.length > 0 && h2 + h > pageCapacity) {
+          break;
+        }
+        h2 += h;
+        col2Items.push(solutionItems[itemIdx++]);
+      }
 
       pages.push({
         numCols: 2,
-        col1Items: leftItems,
-        col2Items: rightItems,
+        col1Items,
+        col2Items,
         col3Items: [],
-        leftItems,
-        rightItems,
-        leftHeight: bestLH,
-        rightHeight: bestRH
+        leftItems: col1Items,
+        rightItems: col2Items,
+        h1,
+        h2,
+        leftHeight: h1,
+        rightHeight: h2
       });
-
-      itemIdx += bestCount;
     }
   }
 
@@ -8448,6 +8568,21 @@ function setupEventListeners() {
         };
         reader.readAsText(file);
       }
+    });
+  }
+
+  // 1-Click Language Translation Buttons for MCQ Studio
+  const btnMcqTransEn = document.getElementById("btn-mcq-trans-to-en");
+  if (btnMcqTransEn) {
+    btnMcqTransEn.addEventListener("click", () => {
+      convertMcqLanguageBatch("hi", "en");
+    });
+  }
+
+  const btnMcqTransHi = document.getElementById("btn-mcq-trans-to-hi");
+  if (btnMcqTransHi) {
+    btnMcqTransHi.addEventListener("click", () => {
+      convertMcqLanguageBatch("en", "hi");
     });
   }
 

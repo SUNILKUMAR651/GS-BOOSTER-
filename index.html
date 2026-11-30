@@ -1073,6 +1073,29 @@
               </button>
             </div>
 
+            <!-- One-Click MCQ Language Converter Bar -->
+            <div class="bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50 border border-indigo-200/90 rounded-lg p-2.5 space-y-2 shadow-sm">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
+                  <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129"></path></svg>
+                  <span>One-Click MCQ Language Convert</span>
+                </span>
+                <span id="mcq-trans-status-badge" class="hidden text-[10px] font-bold text-indigo-700 bg-white px-2 py-0.5 rounded-full border border-indigo-200 animate-pulse">
+                  Translating...
+                </span>
+              </div>
+              
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" id="btn-mcq-trans-to-en" class="py-1.5 px-2 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold rounded-lg text-xs shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50">
+                  <span>🇮🇳 ➔ 🇬🇧 हिन्दी to English</span>
+                </button>
+                <button type="button" id="btn-mcq-trans-to-hi" class="py-1.5 px-2 bg-purple-600 hover:bg-purple-700 active:bg-purple-800 text-white font-bold rounded-lg text-xs shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50">
+                  <span>🇬🇧 ➔ 🇮🇳 English to हिन्दी</span>
+                </button>
+              </div>
+              <p class="text-[10px] text-slate-500 font-medium">Converts questions, options (A, B, C, D), answers and solutions instantly while preserving exact format.</p>
+            </div>
+
             <!-- Main MCQ Textarea -->
             <div class="relative">
               <textarea

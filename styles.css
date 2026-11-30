@@ -3460,6 +3460,8 @@ sup {
   padding: 0 2.5mm;
   display: flex;
   flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
 }
 
 .mcq-three-column-layout .mcq-col:first-child {
