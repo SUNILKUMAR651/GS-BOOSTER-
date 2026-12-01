@@ -682,8 +682,8 @@ sup {
   min-height: 0;
   box-sizing: border-box;
   margin-top: 1.5mm;
-  margin-bottom: 1.5mm;
-  padding-bottom: 2mm; /* Optimized to maximize full-page printable space */
+  margin-bottom: 0.5mm;
+  padding-bottom: 0.5mm; /* Optimized to maximize full-page printable space */
 }
 
 .mcq-col {
@@ -695,7 +695,7 @@ sup {
   flex-direction: column;
   justify-content: flex-start;
   align-items: stretch;
-  padding-bottom: 1.5mm;
+  padding-bottom: 0.5mm;
   overflow: visible;
 }
 
@@ -1093,8 +1093,8 @@ sup {
 
 /* MCQ End-of-Test Solution Card (Authentic Exam Book Style - Image media_1796040539769_5770e9e3.jpg) */
 .mcq-end-solution-card {
-  margin-bottom: 3.5mm;
-  padding: 0 0 1.5mm 0;
+  margin-bottom: 2mm;
+  padding: 0 0 1.2mm 0;
   border-bottom: 1px dashed #e2e8f0;
   font-family: var(--mcq-font-family, var(--font-devanagari));
   font-size: var(--mcq-font-size, 11px);
@@ -2596,8 +2596,8 @@ sup {
     flex: 1 !important;
     min-height: 0 !important;
     margin-top: 1.5mm !important;
-    margin-bottom: 1.5mm !important;
-    padding-bottom: 2mm !important; /* Strict clearance preventing text collision while eliminating bottom gaps */
+    margin-bottom: 0.5mm !important;
+    padding-bottom: 0.5mm !important; /* Maximize full-page printable space without footer collision */
     overflow: hidden !important;
     box-sizing: border-box !important;
   }
@@ -2608,9 +2608,38 @@ sup {
     display: flex !important;
     flex-direction: column !important;
     justify-content: flex-start !important;
-    padding-bottom: 1.5mm !important;
+    padding-bottom: 0.5mm !important;
     overflow: hidden !important;
     box-sizing: border-box !important;
+  }
+  .mcq-three-column-layout {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: stretch !important;
+    gap: 0 !important;
+    flex: 1 !important;
+    width: 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+  }
+  .mcq-three-column-layout .mcq-col {
+    width: auto !important;
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    padding: 0 2.5mm 0.5mm 2.5mm !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: flex-start !important;
+    align-items: stretch !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+  }
+  .mcq-three-column-layout .mcq-col:first-child {
+    padding-left: 0 !important;
+  }
+  .mcq-three-column-layout .mcq-col:last-child {
+    padding-right: 0 !important;
   }
   .mcq-match-table thead th {
     color: var(--mcq-qnum-color, #dc2626) !important;

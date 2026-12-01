@@ -3311,7 +3311,10 @@ function renderMcqDocument(renderModeOverride) {
   const bottomPhotos = (appState.fullA4Photos && appState.fullA4Photos.bottomPages) || [];
 
   // Determine active mode: custom override argument or state exportMode
-  const activeExportMode = renderModeOverride || (appState.mcq && appState.mcq.exportMode) || "questions-solutions";
+  let activeExportMode = renderModeOverride || (appState.mcq && appState.mcq.exportMode) || "questions-solutions";
+  if (!renderModeOverride && appState.mcq && (appState.mcq.showSolutions === "hide" || appState.mcq.showSolutions === "below") && activeExportMode === "questions-solutions") {
+    activeExportMode = "questions-answerkey";
+  }
   if (appState.mcq) appState.mcq._activeExportMode = activeExportMode;
 
   // 1. Render Top Full A4 Poster Pages (only when question paper is included)
@@ -3331,7 +3334,7 @@ function renderMcqDocument(renderModeOverride) {
 
     // Mode A: "solutions-only" (Dedicated Booklet - 21-Page PDF format)
     if (activeExportMode === "solutions-only") {
-      const solPageChunks = packMcqSolutionsAutoFit(items, answerKeyHeightPx);
+      const solPageChunks = packMcqSolutionsAutoFit(items, answerKeyHeightPx, bookletAckHtml);
       const totalBookletPages = Math.max(1, solPageChunks.length);
       for (let sIdx = 0; sIdx < totalBookletPages; sIdx++) {
         const sChunk = solPageChunks[sIdx];
@@ -3366,8 +3369,8 @@ function renderMcqDocument(renderModeOverride) {
     // Check if answer key fits on last question page
     const lastPageChunk = pageChunks[questionPagesCount - 1];
     const maxLastColHeight = Math.max((lastPageChunk && lastPageChunk.leftHeight) || 0, (lastPageChunk && lastPageChunk.rightHeight) || 0);
-    const maxColCapacityPx = 864;
-    const canFitAnswerKeyOnLastQPage = shouldIncludeAnswerKey && hasAnswerKey && ((maxLastColHeight + answerKeyHeightPx + 40) <= maxColCapacityPx);
+    const maxColCapacityPx = (lastPageChunk && lastPageChunk.colCapacityPx) || 940;
+    const canFitAnswerKeyOnLastQPage = shouldIncludeAnswerKey && hasAnswerKey && ((maxLastColHeight + answerKeyHeightPx + 32) <= maxColCapacityPx);
 
     // Render Question Pages
     for (let pageIdx = 0; pageIdx < questionPagesCount; pageIdx++) {
@@ -3390,7 +3393,7 @@ function renderMcqDocument(renderModeOverride) {
 
     // If "questions-solutions": append authentic Answer Key & Solutions Booklet at end!
     if (activeExportMode === "questions-solutions") {
-      const solPageChunks = packMcqSolutionsAutoFit(items, answerKeyHeightPx);
+      const solPageChunks = packMcqSolutionsAutoFit(items, answerKeyHeightPx, bookletAckHtml);
       const totalBookletPages = Math.max(1, solPageChunks.length);
 
       for (let sIdx = 0; sIdx < totalBookletPages; sIdx++) {
@@ -3505,14 +3508,15 @@ function parseRawMcqContent(rawText) {
         const hasAns = /(?:\b(?:Ans|Answer|Key)\b\s*[:\-\—\=]?|(?:^|[\s\r\n])उत्तर\s*[:\-\—\=]|(?:^|[\s\r\n])उत्तर\s*\([A-Ea-e1-5]\))/i.test(blockText);
 
         if (inSolution) {
-          let aheadChunk = "";
+          let aheadChunk = line;
           let scanned = 0;
-          for (let k = i + 1; k < lines.length && scanned < 16; k++) {
+          for (let k = i + 1; k < lines.length && scanned < 18; k++) {
             const l = lines[k].trim();
             if (!l) continue;
             if (explicitQRegex.test(l) || solHeaderRegex.test(l)) break;
-            const looksMatch = /(?:Column|List|कॉलम|सूची|स्तंभ|सुमेलित|Match)/i.test(aheadChunk);
-            if (numStartRegex.test(l) && !optLineRegex.test(l) && !looksMatch) break;
+            const looksMatchOrStmt = /(?:Column|List|कॉलम|सूची|स्तंभ|सुमेलित|Match|कथन|Statements?|Consider|विचार|कूट|Code)/i.test(aheadChunk);
+            const isSubNum = /^\s*[1-8][\.\)\:\-]\s+/.test(l);
+            if (numStartRegex.test(l) && !optLineRegex.test(l) && !(looksMatchOrStmt && isSubNum)) break;
             aheadChunk += "\n" + l;
             scanned++;
           }
@@ -3533,13 +3537,22 @@ function parseRawMcqContent(rawText) {
           isNewQ = true;
           detectedQNum = parsedNum;
         } else {
-          // No options and no answer yet in currentBlock
-          // Check if current block explicitly has statement / matching context (e.g. "निम्नलिखित कथनों पर विचार कीजिए" or "Match the columns")
-          const isStatementContext = /(?:निम्नलिखित|कथनों|विचार|कथन|Statements?|Consider|Match|सुमेलित|सूची|Column|List|स्तंभ)/i.test(blockText);
-          const isInsideStatementList = (isStatementContext || isInsideMatchBlock) && parsedNum >= 1 && parsedNum <= 8;
+          // No options and no answer yet in currentBlock:
+          // Treat as a sub-statement ONLY when numbered sub-items reset to 1 (e.g. Q37 -> 1. -> 2.) or continue sequentially in slice(1),
+          // AND either statement/match context exists in the question or options/Code follow within the block.
+          const subLinesText = currentBlock.lines.slice(1).join("\n");
+          const isStatementOrMatchContext = /(?:निम्नलिखित|कथनों|विचार|कथन|विकल्प|सही|गलत|कूट|युग्म|जोड़[ाे]|Statements?|Consider|Correct|Incorrect|Pairs?|Match|सुमेलित|सूची|Column|List|स्तंभ|Code)/i.test(blockText);
+          let hasAheadCodeOrOpts = isStatementOrMatchContext || isInsideMatchBlock;
+          if (!hasAheadCodeOrOpts && parsedNum === 1) {
+            const lookaheadSlice = lines.slice(i + 1, Math.min(lines.length, i + 10)).join("\n");
+            hasAheadCodeOrOpts = /(?:\([A-D]\)|(?:^|\n)[A-D][\.\)])[\s\S]*(?:\([B-D]\)|(?:^|\n)[B-D][\.\)])/.test(lookaheadSlice);
+          }
+
+          const isRestartAtOne = (parsedNum === 1 && currentBlock.lines.length >= 1 && hasAheadCodeOrOpts);
+          const hasPrevSubItem = new RegExp("(?:^|\\n)\\s*(?:\\(" + (parsedNum - 1) + "\\)|" + (parsedNum - 1) + "(?:[\\.\\)\\:\\-]|\\s+))", "m").test(subLinesText);
+          const isInsideStatementList = isRestartAtOne || ((isStatementOrMatchContext || isInsideMatchBlock) && parsedNum >= 2 && parsedNum <= 8 && hasPrevSubItem);
 
           if (!isInsideStatementList) {
-            // Standalone question (e.g. one-liner, short QA, or next numbered question without options)
             isNewQ = true;
             detectedQNum = parsedNum;
           }
@@ -3712,23 +3725,93 @@ function parseRawMcqContent(rawText) {
  * Evaluates whether a packed column has enough content to justify bottom-stretch
  * without artificially stretching sparse final pages.
  */
+/**
+ * Evaluates whether a packed column has enough content to justify subtle bottom-stretch
+ * without creating large empty holes between items or stretching sparse final pages.
+ */
 function shouldApplyFullPackColumn(itemCount, usedHeightPx, capacityPx, forceStretch, isLastPageOfSection = false) {
-  if (!capacityPx || capacityPx <= 0) return false;
-  if (itemCount < 2) return false;
+  if (!capacityPx || capacityPx <= 0 || itemCount < 2) return false;
   const fillRatio = usedHeightPx / capacityPx;
+  const remainingPx = Math.max(0, capacityPx - usedHeightPx);
+  const extraGapPerBreak = remainingPx / (itemCount - 1);
 
-  // On standard/intermediate pages (not the final page), only full-pack stretch
-  // when the column is well-filled (>= 75%) to cleanly close the last 5-25% gap
-  // without artificially tearing apart sparsely filled columns!
+  // Never dump a large gap into just 1-2 breaks between items
+  if (extraGapPerBreak > 28) return false;
+
   if (!isLastPageOfSection) {
     return fillRatio >= 0.75;
   }
+  return forceStretch && fillRatio >= 0.75;
+}
 
-  // On the final page of a section:
-  if (forceStretch) {
-    return fillRatio >= 0.75;
+/**
+ * Measures the exact rendered column width and capacity height (in px) from a real probe A4 sheet.
+ */
+function probeA4ColumnMetrics(measureSandbox, probeSheet, colSelector, fallbackWidthMm, fallbackHeightMm) {
+  const prevCss = measureSandbox.style.cssText;
+  measureSandbox.style.cssText = `
+    position: absolute;
+    left: -9999px;
+    top: 0;
+    width: 210mm;
+    visibility: hidden;
+    pointer-events: none;
+    box-sizing: border-box;
+    padding: 0;
+    margin: 0;
+  `;
+  measureSandbox.innerHTML = "";
+  measureSandbox.appendChild(probeSheet);
+
+  let widthPx = 0;
+  let heightPx = 0;
+  const colEl = probeSheet.querySelector(colSelector);
+  if (colEl && colEl.clientHeight > 60 && typeof window !== "undefined" && window.getComputedStyle) {
+    const cs = window.getComputedStyle(colEl);
+    const padL = parseFloat(cs.paddingLeft) || 0;
+    const padR = parseFloat(cs.paddingRight) || 0;
+    const padT = parseFloat(cs.paddingTop) || 0;
+    const padB = parseFloat(cs.paddingBottom) || 0;
+    widthPx = colEl.clientWidth - padL - padR;
+    heightPx = colEl.clientHeight - padT - padB;
+
+    if (heightPx > 450 && appState.inPageBanners) {
+      const bannerImgs = probeSheet.querySelectorAll(".mcq-inpage-banner img");
+      bannerImgs.forEach((img) => {
+        if ((img.offsetHeight || 0) < 8) {
+          heightPx -= Math.round(22 * 3.7795);
+        }
+      });
+    }
   }
-  return false;
+
+  measureSandbox.innerHTML = "";
+  measureSandbox.style.cssText = prevCss;
+
+  if (widthPx < 80) widthPx = Math.round(fallbackWidthMm * 3.7795);
+  if (heightPx < 100) heightPx = Math.round(fallbackHeightMm * 3.7795);
+  return { widthPx, heightPx };
+}
+
+/**
+ * Greedily fills one column from top to bottom up to capacityPx without clipping or trailing gap waste.
+ */
+function fillSequentialColumn(items, itemRawHeights, itemGapPx, startIdx, capacityPx) {
+  const colItems = [];
+  let visualHeight = 0;
+  let idx = startIdx;
+
+  while (idx < items.length) {
+    const rawH = itemRawHeights[idx] || 40;
+    const neededHeight = colItems.length === 0 ? rawH : (visualHeight + itemGapPx + rawH);
+    if (colItems.length > 0 && neededHeight > capacityPx) {
+      break;
+    }
+    visualHeight = neededHeight;
+    colItems.push(items[idx++]);
+  }
+
+  return { colItems, usedHeight: visualHeight, nextIdx: idx };
 }
 
 function packMcqItemsAutoFit(items) {
@@ -3744,6 +3827,7 @@ function packMcqItemsAutoFit(items) {
         rightItems: slice.slice(half),
         leftHeight: 0,
         rightHeight: 0,
+        colCapacityPx: 940,
         leftFullPack: false,
         rightFullPack: false
       });
@@ -3764,14 +3848,28 @@ function packMcqItemsAutoFit(items) {
   const itemSpacingPx = spacingMap[appState.mcq.itemSpacing] || 4;
   const stretchFullCols = Boolean(appState.mcq && appState.mcq.itemSpacing === "justify");
   const dividerStyle = (appState.mcq && appState.mcq.colDivider) || "solid";
-  const colWidthMm = dividerStyle === "none" ? "89mm" : "91.5mm";
+  const fallbackWidthMm = dividerStyle === "none" ? 89 : 91.5;
+
+  let fallbackHeightMm = 262;
+  if (
+    (appState.mcq.topAppBannerText && appState.mcq.topAppBannerText.trim()) ||
+    (appState.mcq.topAppPillText && appState.mcq.topAppPillText.trim())
+  ) {
+    fallbackHeightMm -= 5.8;
+  }
+  if (appState.inPageBanners && appState.inPageBanners.headerBanner) fallbackHeightMm -= 22;
+  if (appState.inPageBanners && appState.inPageBanners.footerBanner) fallbackHeightMm -= 22;
+
+  const probeSheet = createMcqA4PageElement({ leftItems: [], rightItems: [] }, 1, 1, false, items, false, "");
+  const colMetrics = probeA4ColumnMetrics(measureSandbox, probeSheet, ".mcq-col-left", fallbackWidthMm, fallbackHeightMm);
+  const maxColHeight = colMetrics.heightPx - 2;
 
   const mcqFont = (appState.mcq && appState.mcq.fontFamily) || "var(--font-devanagari)";
   measureSandbox.style.cssText = `
     position: absolute;
     left: -9999px;
     top: 0;
-    width: ${colWidthMm};
+    width: ${colMetrics.widthPx}px;
     display: flex;
     flex-direction: column;
     visibility: hidden;
@@ -3784,45 +3882,17 @@ function packMcqItemsAutoFit(items) {
     margin: 0;
   `;
 
-  // Maximum printable height in A4 (297mm - 12mm margins - 12mm header - 7.5mm footer - 3mm layout margin = ~262.5mm)
-  let colHeightMm = 256;
-  if (
-    (appState.mcq.topAppBannerText && appState.mcq.topAppBannerText.trim()) ||
-    (appState.mcq.topAppPillText && appState.mcq.topAppPillText.trim())
-  ) {
-    colHeightMm -= 5.5;
-  }
-  if (appState.inPageBanners && appState.inPageBanners.headerBanner) {
-    colHeightMm -= 22;
-  }
-  if (appState.inPageBanners && appState.inPageBanners.footerBanner) {
-    colHeightMm -= 22;
-  }
-
-  const heightProbe = document.createElement("div");
-  heightProbe.style.height = `${colHeightMm}mm`;
-  heightProbe.style.margin = "0";
-  heightProbe.style.padding = "0";
-  measureSandbox.appendChild(heightProbe);
-  const colCapacityPx = (heightProbe.offsetHeight && heightProbe.offsetHeight > 500) ? heightProbe.offsetHeight : Math.round(colHeightMm * 3.7795);
-  measureSandbox.removeChild(heightProbe);
-
-  // 4px micro-clearance ensures zero bottom line clip while utilizing 100% of printable space
-  const maxColHeight = colCapacityPx - 4;
-
   measureSandbox.innerHTML = "";
   const frag = document.createDocumentFragment();
   for (let i = 0; i < items.length; i++) {
-    const itemEl = createMcqDomElement(items[i]);
-    frag.appendChild(itemEl);
+    frag.appendChild(createMcqDomElement(items[i]));
   }
   measureSandbox.appendChild(frag);
 
   const children = measureSandbox.children;
-  const itemHeights = [];
+  const itemRawHeights = [];
   for (let i = 0; i < children.length; i++) {
-    const h = children[i].offsetHeight + itemSpacingPx;
-    itemHeights.push(Math.max(18, h));
+    itemRawHeights.push(Math.max(16, children[i].offsetHeight));
   }
   measureSandbox.innerHTML = "";
 
@@ -3831,12 +3901,10 @@ function packMcqItemsAutoFit(items) {
     const chunks = [];
     for (let i = 0; i < items.length; i += perPage) {
       const slice = items.slice(i, i + perPage);
-      const sliceHeights = itemHeights.slice(i, i + perPage);
+      const sliceHeights = itemRawHeights.slice(i, i + perPage).map(h => h + itemSpacingPx);
       const isLastChunk = (i + perPage >= items.length);
 
-      // Find balanced split point m
       const totalH = sliceHeights.reduce((a, b) => a + b, 0);
-      const targetHalf = totalH / 2;
       let optM = Math.ceil(slice.length / 2);
       let optDiff = Infinity;
       let curLH = 0;
@@ -3853,14 +3921,15 @@ function packMcqItemsAutoFit(items) {
 
       const lSlice = slice.slice(0, optM);
       const rSlice = slice.slice(optM);
-      const lH = sliceHeights.slice(0, optM).reduce((a, b) => a + b, 0);
-      const rH = sliceHeights.slice(optM).reduce((a, b) => a + b, 0);
+      const lH = Math.max(0, sliceHeights.slice(0, optM).reduce((a, b) => a + b, 0) - itemSpacingPx);
+      const rH = Math.max(0, sliceHeights.slice(optM).reduce((a, b) => a + b, 0) - itemSpacingPx);
 
       chunks.push({
         leftItems: lSlice,
         rightItems: rSlice,
         leftHeight: lH,
         rightHeight: rH,
+        colCapacityPx: maxColHeight,
         leftFullPack: shouldApplyFullPackColumn(lSlice.length, lH, maxColHeight, stretchFullCols, isLastChunk),
         rightFullPack: shouldApplyFullPackColumn(rSlice.length, rH, maxColHeight, stretchFullCols, isLastChunk)
       });
@@ -3872,45 +3941,26 @@ function packMcqItemsAutoFit(items) {
   // 1. Fills Left Column from top all the way down to maximum printable height.
   // 2. Fills Right Column from top all the way down to maximum printable height.
   // 3. Advances to next page ONLY when both columns are fully utilized.
-  // 4. On final page: Left column fills first, then Right column.
-  // Completely eliminates premature page breaks and half-blank pages!
   const pages = [];
   let itemIdx = 0;
 
   while (itemIdx < items.length) {
-    // 1. Fill Left Column from top to bottom
-    const leftItems = [];
-    let leftHeight = 0;
-    while (itemIdx < items.length) {
-      const h = itemHeights[itemIdx] || 45;
-      if (leftItems.length > 0 && leftHeight + h > maxColHeight) {
-        break;
-      }
-      leftHeight += h;
-      leftItems.push(items[itemIdx++]);
-    }
+    const leftPack = fillSequentialColumn(items, itemRawHeights, itemSpacingPx, itemIdx, maxColHeight);
+    itemIdx = leftPack.nextIdx;
 
-    // 2. Fill Right Column from top to bottom
-    const rightItems = [];
-    let rightHeight = 0;
-    while (itemIdx < items.length) {
-      const h = itemHeights[itemIdx] || 45;
-      if (rightItems.length > 0 && rightHeight + h > maxColHeight) {
-        break;
-      }
-      rightHeight += h;
-      rightItems.push(items[itemIdx++]);
-    }
+    const rightPack = fillSequentialColumn(items, itemRawHeights, itemSpacingPx, itemIdx, maxColHeight);
+    itemIdx = rightPack.nextIdx;
 
     const isLastPage = (itemIdx >= items.length);
 
     pages.push({
-      leftItems,
-      rightItems,
-      leftHeight,
-      rightHeight,
-      leftFullPack: shouldApplyFullPackColumn(leftItems.length, leftHeight, maxColHeight, stretchFullCols, isLastPage),
-      rightFullPack: shouldApplyFullPackColumn(rightItems.length, rightHeight, maxColHeight, stretchFullCols, isLastPage)
+      leftItems: leftPack.colItems,
+      rightItems: rightPack.colItems,
+      leftHeight: leftPack.usedHeight,
+      rightHeight: rightPack.usedHeight,
+      colCapacityPx: maxColHeight,
+      leftFullPack: shouldApplyFullPackColumn(leftPack.colItems.length, leftPack.usedHeight, maxColHeight, stretchFullCols, isLastPage),
+      rightFullPack: shouldApplyFullPackColumn(rightPack.colItems.length, rightPack.usedHeight, maxColHeight, stretchFullCols, isLastPage)
     });
   }
 
@@ -4792,9 +4842,9 @@ function createMcqSolutionCardDom(item) {
 }
 
 /**
- * Packs detailed solution items into 3-column or 2-column A4 pages with auto-fit headroom
+ * Packs detailed solution items into 3-column or 2-column A4 pages sequentially from top to bottom.
  */
-function packMcqSolutionsAutoFit(solutionItems, answerKeyOnFirstPageHeightPx = 0) {
+function packMcqSolutionsAutoFit(solutionItems, answerKeyOnFirstPageHeightPx = 0, bookletAckHtml = "") {
   if (!solutionItems || solutionItems.length === 0) return [];
 
   const numCols = (appState.mcq && parseInt(appState.mcq.solutionsColumns, 10)) === 2 ? 2 : 3;
@@ -4840,7 +4890,24 @@ function packMcqSolutionsAutoFit(solutionItems, answerKeyOnFirstPageHeightPx = 0
   }
 
   const dividerStyle = (appState.mcq && appState.mcq.colDivider) || "solid";
-  const colWidthMm = (numCols === 3) ? "59mm" : (dividerStyle === "none" ? "89mm" : "91.5mm");
+  const colSelector = numCols === 3 ? ".mcq-col-2" : ".mcq-col-left";
+  const fallbackWidthMm = (numCols === 3) ? 59 : (dividerStyle === "none" ? 89 : 91.5);
+  let fallbackHeightMm = 266;
+  if (appState.inPageBanners && appState.inPageBanners.headerBanner) fallbackHeightMm -= 22;
+  if (appState.inPageBanners && appState.inPageBanners.footerBanner) fallbackHeightMm -= 22;
+
+  const ackHtml = bookletAckHtml || (answerKeyOnFirstPageHeightPx > 0 ? buildBookletAnswerKeyHtml(solutionItems) : "");
+  const emptyChunk = { numCols, col1Items: [], col2Items: [], col3Items: [], leftItems: [], rightItems: [] };
+
+  const probePage2 = createMcqSolutionPageElement(emptyChunk, 2, 2, false, false, "");
+  const page2Metrics = probeA4ColumnMetrics(measureSandbox, probePage2, colSelector, fallbackWidthMm, fallbackHeightMm - 10);
+  const defaultMaxColHeight = Math.max(200, page2Metrics.heightPx - 2);
+
+  const probePage1 = createMcqSolutionPageElement(emptyChunk, 1, 2, true, Boolean(ackHtml), ackHtml);
+  const p1FallbackMm = Math.max(60, fallbackHeightMm - 42 - (answerKeyOnFirstPageHeightPx / 3.7795));
+  const page1Metrics = probeA4ColumnMetrics(measureSandbox, probePage1, colSelector, fallbackWidthMm, p1FallbackMm);
+  const firstPageMaxColHeight = Math.max(90, page1Metrics.heightPx - 2);
+
   const mcqFont = (appState.mcq && appState.mcq.fontFamily) || "var(--font-devanagari)";
   const fontSize = appState.mcq.fontSize || 11.5;
   const lineHeight = appState.mcq.lineHeight || 1.35;
@@ -4849,7 +4916,7 @@ function packMcqSolutionsAutoFit(solutionItems, answerKeyOnFirstPageHeightPx = 0
     position: absolute;
     left: -9999px;
     top: 0;
-    width: ${colWidthMm};
+    width: ${page2Metrics.widthPx}px;
     display: flex;
     flex-direction: column;
     visibility: hidden;
@@ -4862,48 +4929,23 @@ function packMcqSolutionsAutoFit(solutionItems, answerKeyOnFirstPageHeightPx = 0
     margin: 0;
   `;
 
-  let baseColHeightMm = 256;
-  baseColHeightMm -= 14; // running header allowance
-  if (
-    (appState.mcq.topAppBannerText && appState.mcq.topAppBannerText.trim()) ||
-    (appState.mcq.topAppPillText && appState.mcq.topAppPillText.trim())
-  ) {
-    baseColHeightMm -= 5.5;
-  }
-  if (appState.inPageBanners && appState.inPageBanners.headerBanner) {
-    baseColHeightMm -= 22;
-  }
-  if (appState.inPageBanners && appState.inPageBanners.footerBanner) {
-    baseColHeightMm -= 22;
-  }
-
-  const heightProbe = document.createElement("div");
-  heightProbe.style.height = `${baseColHeightMm}mm`;
-  heightProbe.style.margin = "0";
-  heightProbe.style.padding = "0";
-  measureSandbox.appendChild(heightProbe);
-  const baseColCapacityPx = (heightProbe.offsetHeight && heightProbe.offsetHeight > 400) ? heightProbe.offsetHeight : Math.round(baseColHeightMm * 3.7795);
-  measureSandbox.removeChild(heightProbe);
-
-  const defaultMaxColHeight = baseColCapacityPx - 4;
-  // On Page 1, account for Booklet Header (~130px) + Answer Key box + SOLUTIONS divider
-  const bookletHeaderHeightPx = 135;
-  const firstPageMaxColHeight = Math.max(160, defaultMaxColHeight - (answerKeyOnFirstPageHeightPx > 0 ? (answerKeyOnFirstPageHeightPx + bookletHeaderHeightPx) : 0));
-
-  // Measure all solution items
   measureSandbox.innerHTML = "";
   const frag = document.createDocumentFragment();
   for (let i = 0; i < solutionItems.length; i++) {
-    const cardEl = createMcqSolutionCardDom(solutionItems[i]);
-    frag.appendChild(cardEl);
+    frag.appendChild(createMcqSolutionCardDom(solutionItems[i]));
   }
   measureSandbox.appendChild(frag);
 
   const children = measureSandbox.children;
-  const itemHeights = [];
+  let cardMarginPx = 7.5; // matches CSS 2mm default
+  if (children.length > 0 && typeof window !== "undefined" && window.getComputedStyle) {
+    const parsedMargin = parseFloat(window.getComputedStyle(children[0]).marginBottom);
+    if (!Number.isNaN(parsedMargin)) cardMarginPx = parsedMargin;
+  }
+
+  const itemRawHeights = [];
   for (let i = 0; i < children.length; i++) {
-    const h = children[i].offsetHeight + 5;
-    itemHeights.push(Math.max(20, h));
+    itemRawHeights.push(Math.max(18, children[i].offsetHeight));
   }
   measureSandbox.innerHTML = "";
 
@@ -4915,88 +4957,41 @@ function packMcqSolutionsAutoFit(solutionItems, answerKeyOnFirstPageHeightPx = 0
     const pageCapacity = isFirstPage ? firstPageMaxColHeight : defaultMaxColHeight;
 
     if (numCols === 3) {
-      // Column 1 fills sequentially from top to bottom
-      const col1Items = [];
-      let h1 = 0;
-      while (itemIdx < solutionItems.length) {
-        const h = itemHeights[itemIdx] || 40;
-        if (col1Items.length > 0 && h1 + h > pageCapacity) {
-          break;
-        }
-        h1 += h;
-        col1Items.push(solutionItems[itemIdx++]);
-      }
-
-      // Column 2 fills sequentially from top to bottom
-      const col2Items = [];
-      let h2 = 0;
-      while (itemIdx < solutionItems.length) {
-        const h = itemHeights[itemIdx] || 40;
-        if (col2Items.length > 0 && h2 + h > pageCapacity) {
-          break;
-        }
-        h2 += h;
-        col2Items.push(solutionItems[itemIdx++]);
-      }
-
-      // Column 3 fills sequentially from top to bottom
-      const col3Items = [];
-      let h3 = 0;
-      while (itemIdx < solutionItems.length) {
-        const h = itemHeights[itemIdx] || 40;
-        if (col3Items.length > 0 && h3 + h > pageCapacity) {
-          break;
-        }
-        h3 += h;
-        col3Items.push(solutionItems[itemIdx++]);
-      }
+      const c1 = fillSequentialColumn(solutionItems, itemRawHeights, cardMarginPx, itemIdx, pageCapacity);
+      itemIdx = c1.nextIdx;
+      const c2 = fillSequentialColumn(solutionItems, itemRawHeights, cardMarginPx, itemIdx, pageCapacity);
+      itemIdx = c2.nextIdx;
+      const c3 = fillSequentialColumn(solutionItems, itemRawHeights, cardMarginPx, itemIdx, pageCapacity);
+      itemIdx = c3.nextIdx;
 
       pages.push({
         numCols: 3,
-        col1Items,
-        col2Items,
-        col3Items,
-        leftItems: col1Items,
-        rightItems: col2Items.concat(col3Items),
-        h1,
-        h2,
-        h3
+        col1Items: c1.colItems,
+        col2Items: c2.colItems,
+        col3Items: c3.colItems,
+        leftItems: c1.colItems,
+        rightItems: c2.colItems.concat(c3.colItems),
+        h1: c1.usedHeight,
+        h2: c2.usedHeight,
+        h3: c3.usedHeight
       });
     } else {
-      // 2-column mode: Left column fills completely first, then Right column fills
-      const col1Items = [];
-      let h1 = 0;
-      while (itemIdx < solutionItems.length) {
-        const h = itemHeights[itemIdx] || 40;
-        if (col1Items.length > 0 && h1 + h > pageCapacity) {
-          break;
-        }
-        h1 += h;
-        col1Items.push(solutionItems[itemIdx++]);
-      }
-
-      const col2Items = [];
-      let h2 = 0;
-      while (itemIdx < solutionItems.length) {
-        const h = itemHeights[itemIdx] || 40;
-        if (col2Items.length > 0 && h2 + h > pageCapacity) {
-          break;
-        }
-        h2 += h;
-        col2Items.push(solutionItems[itemIdx++]);
-      }
+      const c1 = fillSequentialColumn(solutionItems, itemRawHeights, cardMarginPx, itemIdx, pageCapacity);
+      itemIdx = c1.nextIdx;
+      const c2 = fillSequentialColumn(solutionItems, itemRawHeights, cardMarginPx, itemIdx, pageCapacity);
+      itemIdx = c2.nextIdx;
 
       pages.push({
         numCols: 2,
-        col1Items,
-        col2Items,
+        col1Items: c1.colItems,
+        col2Items: c2.colItems,
         col3Items: [],
-        leftItems: col1Items,
-        rightItems: col2Items,
-        h1,
-        h2,
-        leftHeight: h1,
-        rightHeight: h2
+        leftItems: c1.colItems,
+        rightItems: c2.colItems,
+        h1: c1.usedHeight,
+        h2: c2.usedHeight,
+        leftHeight: c1.usedHeight,
+        rightHeight: c2.usedHeight
       });
     }
   }
