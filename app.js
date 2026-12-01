@@ -3765,8 +3765,9 @@ function probeA4ColumnMetrics(measureSandbox, probeSheet, colSelector, fallbackW
 
   let widthPx = 0;
   let heightPx = 0;
+  let hasRealLayout = false;
   const colEl = probeSheet.querySelector(colSelector);
-  if (colEl && colEl.clientHeight > 60 && typeof window !== "undefined" && window.getComputedStyle) {
+  if (colEl && colEl.clientHeight > 60 && (probeSheet.offsetHeight || 0) > 500 && typeof window !== "undefined" && window.getComputedStyle) {
     const cs = window.getComputedStyle(colEl);
     const padL = parseFloat(cs.paddingLeft) || 0;
     const padR = parseFloat(cs.paddingRight) || 0;
@@ -3774,6 +3775,7 @@ function probeA4ColumnMetrics(measureSandbox, probeSheet, colSelector, fallbackW
     const padB = parseFloat(cs.paddingBottom) || 0;
     widthPx = colEl.clientWidth - padL - padR;
     heightPx = colEl.clientHeight - padT - padB;
+    hasRealLayout = (widthPx >= 80 && heightPx >= 100);
 
     if (heightPx > 450 && appState.inPageBanners) {
       const bannerImgs = probeSheet.querySelectorAll(".mcq-inpage-banner img");
@@ -3790,7 +3792,7 @@ function probeA4ColumnMetrics(measureSandbox, probeSheet, colSelector, fallbackW
 
   if (widthPx < 80) widthPx = Math.round(fallbackWidthMm * 3.7795);
   if (heightPx < 100) heightPx = Math.round(fallbackHeightMm * 3.7795);
-  return { widthPx, heightPx };
+  return { widthPx, heightPx, hasRealLayout };
 }
 
 /**
@@ -4842,18 +4844,258 @@ function createMcqSolutionCardDom(item) {
 }
 
 /**
- * Packs detailed solution items into 3-column or 2-column A4 pages sequentially from top to bottom.
+ * Splits a numbered solution point cleanly at word boundaries into 1-line-sized chunks
+ * so columns fill right down to the bottom footer with zero half-blank gaps.
+ */
+function splitSolutionPointIntoLineChunks(pointText, targetChars = 28) {
+  const text = (pointText || "").trim();
+  if (!text || text.length <= targetChars) return [text];
+
+  const words = text.split(/\s+/);
+  const chunks = [];
+  let current = "";
+
+  for (let w = 0; w < words.length; w++) {
+    const word = words[w];
+    if (!current) {
+      current = word;
+    } else if (current.length + 1 + word.length <= targetChars) {
+      current += " " + word;
+    } else {
+      chunks.push(current);
+      current = word;
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks.length > 0 ? chunks : [text];
+}
+
+/**
+ * Flattens all question solutions into granular flow sub-items (question header + 1-line point chunks)
+ * matching authentic exam booklet full-column flow (media_1796111346998_de5c3fc4.jpg & media_1796111375653_ac4bbe58.jpg).
+ */
+function flattenSolutionItemsToSubItems(solutionItems, targetLineChars = 28) {
+  const subItems = [];
+  if (!solutionItems || solutionItems.length === 0) return subItems;
+
+  for (let i = 0; i < solutionItems.length; i++) {
+    const item = solutionItems[i];
+    const qNum = item.qNum;
+    const cleanAns = (item.answer || "").replace(/^\(+|\)+$/g, "").trim();
+    const rawSol = (item.solution || "").trim();
+
+    let points = rawSol ? splitMcqSolutionPoints(rawSol) : [];
+    if (!points || points.length === 0) {
+      points = ["No solution provided"];
+    }
+
+    subItems.push({
+      type: "head",
+      qNum,
+      cleanAns,
+      itemId: i
+    });
+
+    for (let p = 0; p < points.length; p++) {
+      const chunks = splitSolutionPointIntoLineChunks(points[p], targetLineChars);
+      for (let c = 0; c < chunks.length; c++) {
+        subItems.push({
+          type: "chunk",
+          qNum,
+          cleanAns,
+          itemId: i,
+          pointIdx: p,
+          isPointStart: (c === 0),
+          isFirstPointOfQuestion: (p === 0 && c === 0),
+          text: chunks[c]
+        });
+      }
+    }
+  }
+
+  return subItems;
+}
+
+/**
+ * Renders HTML for a single granular sub-item (used during sandbox measurement).
+ */
+function renderSingleSubItemHtml(subItem) {
+  if (!subItem) return "";
+  if (subItem.type === "head") {
+    return `
+      <div class="mcq-sol-subitem mcq-sol-subitem-head gs-document-font" data-qnum="${subItem.qNum}">
+        <div class="mcq-sol-head">
+          <span class="mcq-sol-qnum">${subItem.qNum}</span>
+          ${subItem.cleanAns ? `<span class="mcq-sol-ans">Ans: (${escapeHtml(subItem.cleanAns)})</span>` : ""}
+        </div>
+      </div>
+    `.trim();
+  }
+  const isEmpty = subItem.text === "No solution provided";
+  const safeText = (typeof highlightFormattedText === "function")
+    ? highlightFormattedText(subItem.text)
+    : escapeHtml(subItem.text);
+  const cls = subItem.isPointStart ? "mcq-sol-point-start" : "mcq-sol-point-cont";
+  return `
+    <div class="mcq-sol-subitem mcq-sol-subitem-point gs-document-font" data-qnum="${subItem.qNum}">
+      <div class="mcq-sol-point ${cls}">
+        ${subItem.isFirstPointOfQuestion ? '<strong class="mcq-sol-label">Solution:</strong> ' : ''}<span class="mcq-sol-point-text ${isEmpty ? 'mcq-sol-empty' : ''}">${safeText}</span>
+      </div>
+    </div>
+  `.trim();
+}
+
+function createMcqSolutionSubItemDom(subItem) {
+  if (typeof document === "undefined" || !document.createElement) {
+    return { offsetHeight: subItem.type === "head" ? 18 : 15 };
+  }
+  const temp = document.createElement("div");
+  temp.innerHTML = renderSingleSubItemHtml(subItem);
+  return temp.firstElementChild || temp;
+}
+
+/**
+ * Merges consecutive line chunks of the same numbered point within a column into seamless paragraphs
+ * and renders clean semantic HTML for the column.
+ */
+function renderMergedSolutionColumnHtml(colSubItems) {
+  if (!colSubItems || colSubItems.length === 0) return "";
+
+  const htmlParts = [];
+  let idx = 0;
+
+  while (idx < colSubItems.length) {
+    const sub = colSubItems[idx];
+
+    // Backward-compatible legacy whole-card fallback
+    if (sub && sub.qNum && !sub.type) {
+      htmlParts.push(createMcqSolutionCardDom(sub).outerHTML);
+      idx++;
+      continue;
+    }
+
+    if (sub.type === "head") {
+      htmlParts.push(renderSingleSubItemHtml(sub));
+      idx++;
+      continue;
+    }
+
+    // Merge consecutive chunks belonging to the exact same (itemId, pointIdx)
+    const itemId = sub.itemId;
+    const pointIdx = sub.pointIdx;
+    const qNum = sub.qNum;
+    const isPointStart = Boolean(sub.isPointStart);
+    const isFirstPointOfQuestion = Boolean(sub.isFirstPointOfQuestion);
+    const mergedTexts = [sub.text];
+    idx++;
+
+    while (
+      idx < colSubItems.length &&
+      colSubItems[idx].type === "chunk" &&
+      colSubItems[idx].itemId === itemId &&
+      colSubItems[idx].pointIdx === pointIdx
+    ) {
+      mergedTexts.push(colSubItems[idx].text);
+      idx++;
+    }
+
+    const combinedText = mergedTexts.join(" ");
+    const isEmpty = combinedText === "No solution provided";
+    const safeText = (typeof highlightFormattedText === "function")
+      ? highlightFormattedText(combinedText)
+      : escapeHtml(combinedText);
+    const ptCls = isPointStart
+      ? (isFirstPointOfQuestion ? "mcq-sol-point-start mcq-sol-point-first" : "mcq-sol-point-start")
+      : "mcq-sol-point-cont";
+
+    htmlParts.push(`
+      <div class="mcq-sol-subitem mcq-sol-subitem-point gs-document-font" data-qnum="${qNum}">
+        <div class="mcq-sol-point ${ptCls}">
+          ${isFirstPointOfQuestion ? '<strong class="mcq-sol-label">Solution:</strong> ' : ''}<span class="mcq-sol-point-text ${isEmpty ? 'mcq-sol-empty' : ''}">${safeText}</span>
+        </div>
+      </div>
+    `.trim());
+  }
+
+  return htmlParts.join("");
+}
+
+/**
+ * Measures the bottom edge of the last rendered element inside a column element (relative to column top).
+ */
+function getMeasuredColContentHeightPx(colEl) {
+  if (!colEl) return 0;
+  if (colEl.lastElementChild && typeof colEl.getBoundingClientRect === "function") {
+    const colTop = colEl.getBoundingClientRect().top;
+    const lastBottom = colEl.lastElementChild.getBoundingClientRect().bottom;
+    return Math.ceil(Math.max(0, lastBottom - colTop));
+  }
+  return colEl.offsetHeight || 0;
+}
+
+/**
+ * Verifies exact merged DOM height directly inside a live A4 column element and trims/tops-up
+ * so text fills right down to the safe margin above the footer without overflowing.
+ */
+function fitMergedSolutionColumn(subItems, itemRawHeights, startIdx, safeCapacityPx, targetColEl, hasRealLayout) {
+  const fastPack = fillSequentialColumn(subItems, itemRawHeights, 0, startIdx, safeCapacityPx);
+  const colSubItems = fastPack.colItems;
+  let nextIdx = fastPack.nextIdx;
+
+  if (!hasRealLayout || !targetColEl || colSubItems.length === 0) {
+    return { colSubItems, usedHeight: fastPack.usedHeight, nextIdx };
+  }
+
+  const maxScrollHeight = targetColEl.clientHeight || Infinity;
+  const doesFitInsideColumn = () => {
+    const contentH = getMeasuredColContentHeightPx(targetColEl);
+    const scrollH = targetColEl.scrollHeight || 0;
+    return contentH <= safeCapacityPx && scrollH <= maxScrollHeight;
+  };
+
+  // Trim if merged wrapping or height exceeds safeCapacityPx
+  while (colSubItems.length > 1) {
+    targetColEl.innerHTML = renderMergedSolutionColumnHtml(colSubItems);
+    if (doesFitInsideColumn()) break;
+    colSubItems.pop();
+    nextIdx--;
+  }
+
+  // Top-up if merging chunks freed vertical space within safeCapacityPx
+  while (nextIdx < subItems.length) {
+    colSubItems.push(subItems[nextIdx]);
+    targetColEl.innerHTML = renderMergedSolutionColumnHtml(colSubItems);
+    if (doesFitInsideColumn()) {
+      nextIdx++;
+    } else {
+      colSubItems.pop();
+      break;
+    }
+  }
+
+  targetColEl.innerHTML = renderMergedSolutionColumnHtml(colSubItems);
+  const finalHeight = getMeasuredColContentHeightPx(targetColEl) || fastPack.usedHeight;
+  targetColEl.innerHTML = "";
+
+  return { colSubItems, usedHeight: finalHeight, nextIdx };
+}
+
+/**
+ * Packs detailed solution items into 3-column or 2-column A4 pages with line-granular fluid flow
+ * matching authentic exam booklet layout (media_1796111346998_de5c3fc4.jpg & media_1796111375653_ac4bbe58.jpg).
  */
 function packMcqSolutionsAutoFit(solutionItems, answerKeyOnFirstPageHeightPx = 0, bookletAckHtml = "") {
   if (!solutionItems || solutionItems.length === 0) return [];
 
   const numCols = (appState.mcq && parseInt(appState.mcq.solutionsColumns, 10)) === 2 ? 2 : 3;
+  const targetLineChars = numCols === 3 ? 28 : 48;
+  const subItems = flattenSolutionItemsToSubItems(solutionItems, targetLineChars);
 
   if (typeof document === "undefined" || !document.body) {
     const chunks = [];
-    const perPage = numCols === 3 ? 12 : 10;
-    for (let i = 0; i < solutionItems.length; i += perPage) {
-      const slice = solutionItems.slice(i, i + perPage);
+    const perPage = numCols === 3 ? 90 : 60;
+    for (let i = 0; i < subItems.length; i += perPage) {
+      const slice = subItems.slice(i, i + perPage);
       if (numCols === 3) {
         const third = Math.ceil(slice.length / 3);
         const col1 = slice.slice(0, third);
@@ -4861,6 +5103,9 @@ function packMcqSolutionsAutoFit(solutionItems, answerKeyOnFirstPageHeightPx = 0
         const col3 = slice.slice(third * 2);
         chunks.push({
           numCols: 3,
+          col1SubItems: col1,
+          col2SubItems: col2,
+          col3SubItems: col3,
           col1Items: col1,
           col2Items: col2,
           col3Items: col3,
@@ -4869,12 +5114,17 @@ function packMcqSolutionsAutoFit(solutionItems, answerKeyOnFirstPageHeightPx = 0
         });
       } else {
         const half = Math.ceil(slice.length / 2);
+        const col1 = slice.slice(0, half);
+        const col2 = slice.slice(half);
         chunks.push({
           numCols: 2,
-          leftItems: slice.slice(0, half),
-          rightItems: slice.slice(half),
-          col1Items: slice.slice(0, half),
-          col2Items: slice.slice(half),
+          col1SubItems: col1,
+          col2SubItems: col2,
+          col3SubItems: [],
+          leftItems: col1,
+          rightItems: col2,
+          col1Items: col1,
+          col2Items: col2,
           col3Items: []
         });
       }
@@ -4897,20 +5147,19 @@ function packMcqSolutionsAutoFit(solutionItems, answerKeyOnFirstPageHeightPx = 0
   if (appState.inPageBanners && appState.inPageBanners.footerBanner) fallbackHeightMm -= 22;
 
   const ackHtml = bookletAckHtml || (answerKeyOnFirstPageHeightPx > 0 ? buildBookletAnswerKeyHtml(solutionItems) : "");
-  const emptyChunk = { numCols, col1Items: [], col2Items: [], col3Items: [], leftItems: [], rightItems: [] };
+  const emptyChunk = { numCols, col1SubItems: [], col2SubItems: [], col3SubItems: [], col1Items: [], col2Items: [], col3Items: [], leftItems: [], rightItems: [] };
 
   const probePage2 = createMcqSolutionPageElement(emptyChunk, 2, 2, false, false, "");
   const page2Metrics = probeA4ColumnMetrics(measureSandbox, probePage2, colSelector, fallbackWidthMm, fallbackHeightMm - 10);
-  const defaultMaxColHeight = Math.max(200, page2Metrics.heightPx - 2);
+  const defaultMaxColHeight = Math.max(200, page2Metrics.heightPx - 8);
 
   const probePage1 = createMcqSolutionPageElement(emptyChunk, 1, 2, true, Boolean(ackHtml), ackHtml);
   const p1FallbackMm = Math.max(60, fallbackHeightMm - 42 - (answerKeyOnFirstPageHeightPx / 3.7795));
   const page1Metrics = probeA4ColumnMetrics(measureSandbox, probePage1, colSelector, fallbackWidthMm, p1FallbackMm);
-  const firstPageMaxColHeight = Math.max(90, page1Metrics.heightPx - 2);
+  const firstPageMaxColHeight = Math.max(90, page1Metrics.heightPx - 8);
+  const hasRealLayout = Boolean(page2Metrics.hasRealLayout);
 
   const mcqFont = (appState.mcq && appState.mcq.fontFamily) || "var(--font-devanagari)";
-  const fontSize = appState.mcq.fontSize || 11.5;
-  const lineHeight = appState.mcq.lineHeight || 1.35;
 
   measureSandbox.style.cssText = `
     position: absolute;
@@ -4923,71 +5172,99 @@ function packMcqSolutionsAutoFit(solutionItems, answerKeyOnFirstPageHeightPx = 0
     pointer-events: none;
     box-sizing: border-box;
     font-family: ${mcqFont};
-    font-size: ${fontSize}px;
-    line-height: ${lineHeight};
+    font-size: 10.2px;
+    line-height: 1.32;
     padding: 0;
     margin: 0;
   `;
 
   measureSandbox.innerHTML = "";
   const frag = document.createDocumentFragment();
-  for (let i = 0; i < solutionItems.length; i++) {
-    frag.appendChild(createMcqSolutionCardDom(solutionItems[i]));
+  for (let i = 0; i < subItems.length; i++) {
+    frag.appendChild(createMcqSolutionSubItemDom(subItems[i]));
   }
   measureSandbox.appendChild(frag);
 
   const children = measureSandbox.children;
-  let cardMarginPx = 7.5; // matches CSS 2mm default
-  if (children.length > 0 && typeof window !== "undefined" && window.getComputedStyle) {
-    const parsedMargin = parseFloat(window.getComputedStyle(children[0]).marginBottom);
-    if (!Number.isNaN(parsedMargin)) cardMarginPx = parsedMargin;
-  }
-
-  const itemRawHeights = [];
+  const subItemHeights = [];
   for (let i = 0; i < children.length; i++) {
-    itemRawHeights.push(Math.max(18, children[i].offsetHeight));
+    subItemHeights.push(Math.max(14, children[i].offsetHeight));
   }
   measureSandbox.innerHTML = "";
+
+  // Mount live A4 probe sheets directly so every column tests inside its exact CSS box
+  let p1Cols = [];
+  let p2Cols = [];
+  if (hasRealLayout) {
+    measureSandbox.style.cssText = `
+      position: absolute;
+      left: -9999px;
+      top: 0;
+      width: 210mm;
+      visibility: hidden;
+      pointer-events: none;
+      box-sizing: border-box;
+      padding: 0;
+      margin: 0;
+    `;
+    measureSandbox.appendChild(probePage1);
+    measureSandbox.appendChild(probePage2);
+    p1Cols = numCols === 3
+      ? [probePage1.querySelector(".mcq-col-1"), probePage1.querySelector(".mcq-col-2"), probePage1.querySelector(".mcq-col-3")]
+      : [probePage1.querySelector(".mcq-col-left"), probePage1.querySelector(".mcq-col-right")];
+    p2Cols = numCols === 3
+      ? [probePage2.querySelector(".mcq-col-1"), probePage2.querySelector(".mcq-col-2"), probePage2.querySelector(".mcq-col-3")]
+      : [probePage2.querySelector(".mcq-col-left"), probePage2.querySelector(".mcq-col-right")];
+  }
 
   const pages = [];
   let itemIdx = 0;
 
-  while (itemIdx < solutionItems.length) {
+  while (itemIdx < subItems.length) {
     const isFirstPage = (pages.length === 0);
     const pageCapacity = isFirstPage ? firstPageMaxColHeight : defaultMaxColHeight;
+    const cols = isFirstPage ? p1Cols : p2Cols;
 
     if (numCols === 3) {
-      const c1 = fillSequentialColumn(solutionItems, itemRawHeights, cardMarginPx, itemIdx, pageCapacity);
+      const c1 = fitMergedSolutionColumn(subItems, subItemHeights, itemIdx, pageCapacity, cols[0] || null, hasRealLayout);
       itemIdx = c1.nextIdx;
-      const c2 = fillSequentialColumn(solutionItems, itemRawHeights, cardMarginPx, itemIdx, pageCapacity);
+
+      const c2 = fitMergedSolutionColumn(subItems, subItemHeights, itemIdx, pageCapacity, cols[1] || null, hasRealLayout);
       itemIdx = c2.nextIdx;
-      const c3 = fillSequentialColumn(solutionItems, itemRawHeights, cardMarginPx, itemIdx, pageCapacity);
+
+      const c3 = fitMergedSolutionColumn(subItems, subItemHeights, itemIdx, pageCapacity, cols[2] || null, hasRealLayout);
       itemIdx = c3.nextIdx;
 
       pages.push({
         numCols: 3,
-        col1Items: c1.colItems,
-        col2Items: c2.colItems,
-        col3Items: c3.colItems,
-        leftItems: c1.colItems,
-        rightItems: c2.colItems.concat(c3.colItems),
+        col1SubItems: c1.colSubItems,
+        col2SubItems: c2.colSubItems,
+        col3SubItems: c3.colSubItems,
+        col1Items: c1.colSubItems,
+        col2Items: c2.colSubItems,
+        col3Items: c3.colSubItems,
+        leftItems: c1.colSubItems,
+        rightItems: c2.colSubItems.concat(c3.colSubItems),
         h1: c1.usedHeight,
         h2: c2.usedHeight,
         h3: c3.usedHeight
       });
     } else {
-      const c1 = fillSequentialColumn(solutionItems, itemRawHeights, cardMarginPx, itemIdx, pageCapacity);
+      const c1 = fitMergedSolutionColumn(subItems, subItemHeights, itemIdx, pageCapacity, cols[0] || null, hasRealLayout);
       itemIdx = c1.nextIdx;
-      const c2 = fillSequentialColumn(solutionItems, itemRawHeights, cardMarginPx, itemIdx, pageCapacity);
+      const c2 = fitMergedSolutionColumn(subItems, subItemHeights, itemIdx, pageCapacity, cols[1] || null, hasRealLayout);
       itemIdx = c2.nextIdx;
 
       pages.push({
         numCols: 2,
-        col1Items: c1.colItems,
-        col2Items: c2.colItems,
+        col1SubItems: c1.colSubItems,
+        col2SubItems: c2.colSubItems,
+        col3SubItems: [],
+        col1Items: c1.colSubItems,
+        col2Items: c2.colSubItems,
         col3Items: [],
-        leftItems: c1.colItems,
-        rightItems: c2.colItems,
+        leftItems: c1.colSubItems,
+        rightItems: c2.colSubItems,
         h1: c1.usedHeight,
         h2: c2.usedHeight,
         leftHeight: c1.usedHeight,
@@ -4996,6 +5273,7 @@ function packMcqSolutionsAutoFit(solutionItems, answerKeyOnFirstPageHeightPx = 0
     }
   }
 
+  measureSandbox.innerHTML = "";
   return pages;
 }
 
@@ -5043,9 +5321,9 @@ function createMcqSolutionPageElement(chunk, pageNum, totalBookletPages, isFirst
   let columnsHtml = "";
 
   if (numCols === 3) {
-    const c1Html = (chunk.col1Items || []).map(it => createMcqSolutionCardDom(it).outerHTML).join("");
-    const c2Html = (chunk.col2Items || []).map(it => createMcqSolutionCardDom(it).outerHTML).join("");
-    const c3Html = (chunk.col3Items || []).map(it => createMcqSolutionCardDom(it).outerHTML).join("");
+    const c1Html = renderMergedSolutionColumnHtml(chunk.col1SubItems || chunk.col1Items);
+    const c2Html = renderMergedSolutionColumnHtml(chunk.col2SubItems || chunk.col2Items);
+    const c3Html = renderMergedSolutionColumnHtml(chunk.col3SubItems || chunk.col3Items);
 
     columnsHtml = `
       <div class="mcq-three-column-layout">
@@ -5057,8 +5335,8 @@ function createMcqSolutionPageElement(chunk, pageNum, totalBookletPages, isFirst
       </div>
     `;
   } else {
-    const leftHtml = (chunk.col1Items || chunk.leftItems || []).map(it => createMcqSolutionCardDom(it).outerHTML).join("");
-    const rightHtml = (chunk.col2Items || chunk.rightItems || []).map(it => createMcqSolutionCardDom(it).outerHTML).join("");
+    const leftHtml = renderMergedSolutionColumnHtml(chunk.col1SubItems || chunk.col1Items || chunk.leftItems);
+    const rightHtml = renderMergedSolutionColumnHtml(chunk.col2SubItems || chunk.col2Items || chunk.rightItems);
 
     columnsHtml = `
       <div class="mcq-two-column-layout">

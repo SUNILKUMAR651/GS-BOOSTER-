@@ -1091,14 +1091,14 @@ sup {
   print-color-adjust: exact !important;
 }
 
-/* MCQ End-of-Test Solution Card (Authentic Exam Book Style - Image media_1796040539769_5770e9e3.jpg) */
+/* MCQ End-of-Test Solution Card & Fluid Sub-Items (Authentic Exam Book Style - Image media_1796111346998_de5c3fc4.jpg & media_1796111375653_ac4bbe58.jpg) */
 .mcq-end-solution-card {
   margin-bottom: 2mm;
-  padding: 0 0 1.2mm 0;
-  border-bottom: 1px dashed #e2e8f0;
+  padding: 0;
+  border-bottom: none;
   font-family: var(--mcq-font-family, var(--font-devanagari));
-  font-size: var(--mcq-font-size, 11px);
-  line-height: var(--mcq-line-height, 1.4);
+  font-size: 10.2px;
+  line-height: 1.32;
   break-inside: avoid !important;
   page-break-inside: avoid !important;
   -webkit-column-break-inside: avoid !important;
@@ -1109,50 +1109,83 @@ sup {
   margin-bottom: 0;
 }
 
+.mcq-sol-subitem {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: var(--mcq-font-family, var(--font-devanagari));
+  font-size: 10.2px;
+  line-height: 1.32;
+  color: #1e293b;
+  margin: 0;
+}
+
+.mcq-sol-subitem-head {
+  padding-top: 4px;
+  padding-bottom: 0.5px;
+}
+
+.mcq-sol-subitem-head:first-child {
+  padding-top: 0;
+}
+
+.mcq-sol-subitem-point {
+  padding: 0;
+  margin: 0;
+}
+
 .mcq-sol-head {
   display: flex;
-  align-items: baseline;
-  gap: 10px;
-  margin-bottom: 1.5px;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 1px;
   line-height: 1.25;
 }
 
 .mcq-sol-qnum {
   font-weight: 800;
-  color: #000000;
-  font-size: 1.05em;
-  min-width: 14px;
+  color: #0f172a;
+  background-color: #f1f5f9;
+  font-size: 0.95em;
+  padding: 0.5px 4.5px;
+  border-radius: 2px;
+  border: 1px solid #e2e8f0;
+  display: inline-block;
+  line-height: 1.2;
 }
 
 .mcq-sol-ans {
-  font-weight: 700;
+  font-weight: 800;
   color: #15803d; /* Clean forest green from user photo */
-  font-size: 1em;
+  font-size: 0.95em;
   letter-spacing: 0.2px;
 }
 
 .mcq-sol-body {
-  color: #0f172a;
+  color: #1e293b;
   font-weight: var(--mcq-option-weight, 500);
   line-height: inherit;
   word-break: break-word;
 }
 
 .mcq-sol-label {
-  font-weight: 700;
+  font-weight: 800;
   color: #0f172a;
-  margin-right: 4px;
+  margin-right: 3px;
 }
 
 .mcq-sol-point {
   display: block;
-  margin-top: 1.5px;
+  padding-top: 1px;
+  margin: 0;
   line-height: inherit;
-  text-align: justify;
+  text-align: left;
+  word-break: break-word;
+  color: #1e293b;
 }
 
+.mcq-sol-point-cont,
 .mcq-sol-point-first {
-  margin-top: 0;
+  padding-top: 0;
 }
 
 .mcq-sol-point-text {
@@ -2621,13 +2654,14 @@ sup {
     width: 100% !important;
     min-height: 0 !important;
     overflow: hidden !important;
+    padding-bottom: 1.5mm !important;
     box-sizing: border-box !important;
   }
   .mcq-three-column-layout .mcq-col {
     width: auto !important;
     flex: 1 1 0 !important;
     min-width: 0 !important;
-    padding: 0 2.5mm 0.5mm 2.5mm !important;
+    padding: 0 2.5mm !important;
     display: flex !important;
     flex-direction: column !important;
     justify-content: flex-start !important;
@@ -2702,7 +2736,9 @@ sup {
     print-color-adjust: exact !important;
   }
   .mcq-sol-qnum {
-    color: #000000 !important;
+    color: #0f172a !important;
+    background-color: #f1f5f9 !important;
+    border: 1px solid #e2e8f0 !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
@@ -3451,8 +3487,8 @@ sup {
   letter-spacing: 1.5px;
   color: #0f172a;
   text-transform: uppercase;
-  padding: 1.5px 0 2.5px 0;
-  margin-bottom: 2.5mm;
+  padding: 1.5px 0 2px 0;
+  margin-bottom: 1.8mm;
   border-bottom: 1px solid #0f172a;
   break-inside: avoid !important;
   page-break-inside: avoid !important;
@@ -3460,8 +3496,8 @@ sup {
 
 /* Running Header on Subsequent Solution Pages (Page 2..N) */
 .mcq-solbooklet-running-header {
-  margin-bottom: 2.8mm;
-  padding-bottom: 1.5mm;
+  margin-bottom: 1.8mm;
+  padding-bottom: 1mm;
   border-bottom: 1px solid #0f172a;
   font-size: 8.8pt;
   font-weight: 600;
@@ -3481,9 +3517,13 @@ sup {
   flex: 1;
   width: 100%;
   min-height: 0;
+  overflow: hidden;
+  padding-bottom: 1.5mm;
+  box-sizing: border-box;
 }
 
 .mcq-three-column-layout .mcq-col {
+  width: auto;
   flex: 1 1 0;
   min-width: 0;
   padding: 0 2.5mm;
@@ -3491,6 +3531,8 @@ sup {
   flex-direction: column;
   justify-content: flex-start;
   align-items: stretch;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
 .mcq-three-column-layout .mcq-col:first-child {
