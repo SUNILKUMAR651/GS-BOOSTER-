@@ -1281,6 +1281,7 @@ const DEFAULT_STATE = {
   },
 
   // UI state
+  _layoutSchemaVersion: 2,
   activeTab: "content", // "content", "branding", "layout"
   previewZoom: 100, // percentage
   fitToScreen: false,
@@ -1368,6 +1369,22 @@ function loadSavedSettings() {
       if (appState.book.watermarkPos === "diagonal") appState.book.watermarkPos = "center";
       if (!["multi", "red", "blue", "emerald"].includes(appState.book.pillTheme)) {
         appState.book.pillTheme = "multi";
+      }
+      if (!parsed._layoutSchemaVersion || parsed._layoutSchemaVersion < 2) {
+        // One-time migration from pre-v2 saves so stale manual 50/50 split settings don't leave half-blank A4 pages
+        appState.paginationMode = "autofit";
+        appState.mcq.paginationMode = "autofit";
+        appState.mcq.itemSpacing = "justify";
+        if (typeof appState.mcq.showSolutions === "boolean") {
+          appState.mcq.showSolutions = appState.mcq.showSolutions ? "end" : "hide";
+        }
+        if (![2, 3].includes(parseInt(appState.mcq.solutionsColumns, 10))) {
+          appState.mcq.solutionsColumns = 3;
+        }
+        appState._layoutSchemaVersion = 2;
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        } catch (_) {}
       }
       updateSaveIndicatorUI(true);
       return true;
