@@ -811,6 +811,10 @@ sup {
   margin: 2px 0 3px 0;
   text-align: center;
 }
+.mcq-inline-diagram-wrapper {
+  margin: 3px 0 4px 0;
+  text-align: left;
+}
 .mcq-diagram-img {
   max-height: 40mm;
   max-width: 100%;
@@ -818,6 +822,25 @@ sup {
   border: 1px solid #cbd5e1;
   border-radius: 3px;
   display: inline-block;
+}
+.mcq-inline-diagram-img {
+  max-height: 46mm;
+  max-width: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+  margin: 1px 0;
+}
+.mcq-opt-inline-img {
+  max-height: 22mm;
+  max-width: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  vertical-align: middle;
+  display: inline-block;
+  margin: 1px 0;
 }
 
 /* Options Layouts */
@@ -1131,6 +1154,27 @@ sup {
 .mcq-sol-subitem-point {
   padding: 0;
   margin: 0;
+}
+
+.mcq-sol-subitem-img {
+  padding: 2px 0;
+  margin: 0;
+}
+
+.mcq-sol-diagram-wrapper {
+  margin: 2px 0 3px 0;
+  text-align: center;
+  width: 100%;
+}
+
+.mcq-sol-diagram-img {
+  max-height: 36mm;
+  max-width: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto;
 }
 
 .mcq-sol-head {

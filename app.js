@@ -1208,7 +1208,8 @@ const DEFAULT_STATE = {
     lineHeight: "1.35", // "1.25", "1.35", "1.48"
     outerFrame: "none", // "none", "single", "double"
     rawMcqContent: SAMPLE_MCQ_DATASETS.biharPolice,
-    questionImages: {} // map of { 1: dataUrl, 4: dataUrl, ... }
+    questionImages: {}, // map of { 1: dataUrl, 4: dataUrl, ... }
+    inlineImages: {} // map of { doc_1: { src, width, height }, ... }
   },
 
   // Smart Book & Notes Studio State (53-Page Class Notes & Complete Booklet Format)
@@ -1347,7 +1348,10 @@ function loadSavedSettings() {
           ...(parsed.mcq || {}),
           rawMcqContent: (parsed.mcq && typeof parsed.mcq.rawMcqContent === "string")
             ? parsed.mcq.rawMcqContent
-            : DEFAULT_STATE.mcq.rawMcqContent
+            : DEFAULT_STATE.mcq.rawMcqContent,
+          inlineImages: (parsed.mcq && parsed.mcq.inlineImages && typeof parsed.mcq.inlineImages === "object")
+            ? parsed.mcq.inlineImages
+            : {}
         },
         book: {
           ...DEFAULT_STATE.book,
@@ -1422,7 +1426,7 @@ function saveSettingsToStorage(showNotice = false, customMsg = "") {
         watermarkMode: appState.watermarkMode,
         watermarkPos: appState.watermarkPos,
         watermarkOpacity: appState.watermarkOpacity,
-        mcq: { ...appState.mcq, rawMcqContent: "" },
+        mcq: { ...appState.mcq, rawMcqContent: "", questionImages: {}, inlineImages: {} },
         book: { ...appState.book, rawBookContent: "" },
         slide: { ...appState.slide, rawContent: "" }
       };
@@ -1436,17 +1440,18 @@ function saveSettingsToStorage(showNotice = false, customMsg = "") {
       showToast(msg, "success");
     }
   } catch (err) {
-    // Graceful QuotaExceededError fallback when large Full-A4 Poster base64 images exceed 5MB limit
+    // Graceful QuotaExceededError fallback when large Full-A4 Poster or DOCX base64 images exceed 5MB limit
     try {
       const liteSave = {
         ...appState,
         fullA4Photos: { topPages: [], bottomPages: [] },
-        inPageBanners: { headerBanner: "", footerBanner: "" }
+        inPageBanners: { headerBanner: "", footerBanner: "" },
+        mcq: { ...(appState.mcq || {}), questionImages: {}, inlineImages: {} }
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(liteSave));
       updateSaveIndicatorUI(true);
       if (showNotice) {
-        showToast("Settings & format saved! (Large poster images skipped due to browser storage limit)", "info");
+        showToast("Settings & format saved! (Large embedded images kept in active session; skipped browser storage due to 5MB limit)", "info");
       }
     } catch (err2) {
       console.error("Failed to save to localStorage:", err2);
@@ -1756,13 +1761,394 @@ async function convertLanguageBatch(fromLang, toLang) {
 }
 
 // ==========================================
+// INLINE MCQ IMAGE TOKENS & DOCX HTML EXTRACTOR
+// ==========================================
+const MCQ_IMG_TOKEN_PATTERN = "\\[\\[MCQ_IMG:([^\\]]+)\\]\\]|\\[(?:DOCX_IMG|MCQ_IMG)\\s*:\\s*([^\\]]+)\\]";
+
+function createMcqImgTokenRegex(flags = "gi") {
+  return new RegExp(MCQ_IMG_TOKEN_PATTERN, flags);
+}
+
+function getMcqInlineImageEntry(id) {
+  const cleanId = String(id || "").trim();
+  if (!cleanId) return null;
+  const store = (appState.mcq && appState.mcq.inlineImages) || {};
+  const entry = store[cleanId];
+  if (typeof entry === "string" && entry.trim()) {
+    return { src: entry.trim(), width: 0, height: 0 };
+  }
+  if (entry && typeof entry === "object" && entry.src) {
+    return {
+      src: String(entry.src).trim(),
+      width: Number(entry.width) || 0,
+      height: Number(entry.height) || 0
+    };
+  }
+  // Direct data URI / http fallback if token holds URL directly
+  if (/^(?:data:image\/|https?:\/\/)/i.test(cleanId)) {
+    return { src: cleanId, width: 0, height: 0 };
+  }
+  return null;
+}
+
+function hasMcqInlineImageToken(text) {
+  if (!text) return false;
+  return createMcqImgTokenRegex("i").test(String(text));
+}
+
+function isPureMcqImageLine(line) {
+  const trimmed = (line || "").trim();
+  if (!trimmed) return false;
+  const stripped = trimmed.replace(createMcqImgTokenRegex("gi"), "").trim();
+  return stripped.length === 0 && hasMcqInlineImageToken(trimmed);
+}
+
+function renderMcqInlineImageTagHtml(id, context = "question") {
+  const entry = getMcqInlineImageEntry(id);
+  if (!entry || !entry.src) return "";
+  const cls = context === "solution"
+    ? "mcq-sol-diagram-img"
+    : (context === "option" ? "mcq-opt-inline-img" : "mcq-inline-diagram-img");
+  const wAttr = entry.width > 0 ? ` width="${entry.width}"` : "";
+  const hAttr = entry.height > 0 ? ` height="${entry.height}"` : "";
+  const arStyle = (entry.width > 0 && entry.height > 0)
+    ? ` style="aspect-ratio: ${entry.width} / ${entry.height};"`
+    : "";
+  return `<img src="${escapeHtml(entry.src)}" class="${cls}"${wAttr}${hAttr}${arStyle} alt="Figure">`;
+}
+
+function renderMcqInlineImageBlockHtml(line, context = "question") {
+  const tags = [];
+  const re = createMcqImgTokenRegex("gi");
+  let m;
+  while ((m = re.exec(String(line || ""))) !== null) {
+    const id = (m[1] || m[2] || "").trim();
+    const imgHtml = renderMcqInlineImageTagHtml(id, context);
+    if (imgHtml) tags.push(imgHtml);
+  }
+  if (tags.length === 0) return "";
+  const wrapCls = context === "solution"
+    ? "mcq-sol-diagram-wrapper"
+    : "mcq-diagram-wrapper mcq-inline-diagram-wrapper";
+  return `<div class="${wrapCls}">${tags.join("")}</div>`;
+}
+
+function maskMcqImageTokens(text) {
+  const tokens = [];
+  const masked = String(text || "").replace(createMcqImgTokenRegex("gi"), (full) => {
+    const marker = `__MCQIMG_${tokens.length}__`;
+    tokens.push(full);
+    return marker;
+  });
+  return { masked, tokens };
+}
+
+function unmaskMcqImageTokens(text, tokens) {
+  if (!tokens || tokens.length === 0) return text;
+  return String(text || "").replace(/__MCQIMG_(\d+)__/g, (m, idxStr) => {
+    const idx = parseInt(idxStr, 10);
+    return idx >= 0 && idx < tokens.length ? tokens[idx] : m;
+  });
+}
+
+function splitTextAroundMcqImageTokens(text) {
+  const str = String(text || "");
+  const parts = [];
+  const re = createMcqImgTokenRegex("gi");
+  let lastIdx = 0;
+  let m;
+  while ((m = re.exec(str)) !== null) {
+    if (m.index > lastIdx) {
+      parts.push({ type: "text", text: str.slice(lastIdx, m.index) });
+    }
+    parts.push({ type: "image", raw: m[0], id: (m[1] || m[2] || "").trim() });
+    lastIdx = re.lastIndex;
+  }
+  if (lastIdx < str.length) {
+    parts.push({ type: "text", text: str.slice(lastIdx) });
+  }
+  return parts;
+}
+
+function preloadMcqImageDimensions(inlineImages) {
+  if (!inlineImages || typeof inlineImages !== "object" || typeof Image === "undefined") {
+    return Promise.resolve(inlineImages);
+  }
+  const keys = Object.keys(inlineImages);
+  return Promise.all(keys.map((k) => {
+    const entry = inlineImages[k];
+    if (!entry || !entry.src || (entry.width > 0 && entry.height > 0)) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      const img = new Image();
+      const done = () => resolve();
+      img.onload = () => {
+        if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+          entry.width = img.naturalWidth;
+          entry.height = img.naturalHeight;
+        }
+        done();
+      };
+      img.onerror = done;
+      img.src = entry.src;
+    });
+  })).then(() => inlineImages);
+}
+
+function formatOlMarker(indexZeroBased, listType) {
+  const n = indexZeroBased + 1;
+  if (listType === "A" || listType === "upper-alpha") {
+    return String.fromCharCode(65 + (indexZeroBased % 26));
+  }
+  if (listType === "a" || listType === "lower-alpha") {
+    return String.fromCharCode(97 + (indexZeroBased % 26));
+  }
+  if (listType === "I" || listType === "upper-roman" || listType === "i" || listType === "lower-roman") {
+    const romans = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+    const r = romans[indexZeroBased] || String(n);
+    return (listType === "i" || listType === "lower-roman") ? r.toLowerCase() : r;
+  }
+  return String(n);
+}
+
+/**
+ * Converts Mammoth DOCX HTML (or clipboard HTML) into clean MCQ text while extracting every image
+ * as [[MCQ_IMG:doc_N]] in its exact original document position (questions, options, or solutions).
+ */
+function extractMcqFromDocxHtml(html, existingImagesMap = null) {
+  const inlineImages = existingImagesMap ? { ...existingImagesMap } : {};
+  if (!html || !String(html).trim()) {
+    return { text: "", inlineImages, imageCount: 0 };
+  }
+
+  let nextIdx = 1;
+  const srcToId = {};
+  Object.keys(inlineImages).forEach((k) => {
+    const entry = inlineImages[k];
+    const src = typeof entry === "string" ? entry : (entry && entry.src);
+    if (src) srcToId[src] = k;
+    const m = k.match(/^doc_(\d+)$/);
+    if (m) nextIdx = Math.max(nextIdx, parseInt(m[1], 10) + 1);
+  });
+
+  function registerImgSrc(rawSrc) {
+    const src = String(rawSrc || "").trim();
+    if (!src) return "";
+    // Only capture embeddable/web images (skip local file:// or non-browser Windows WMF/EMF binaries)
+    if (!/^(?:data:image\/(?!x-emf|x-wmf)|https?:\/\/)/i.test(src)) return "";
+    if (srcToId[src]) return srcToId[src];
+    const id = `doc_${nextIdx++}`;
+    inlineImages[id] = { src, width: 0, height: 0 };
+    srcToId[src] = id;
+    return id;
+  }
+
+  let extractedCount = 0;
+
+  if (typeof DOMParser === "undefined") {
+    // Lightweight tag fallback for non-DOM test environments
+    let out = String(html).replace(/<img\b[^>]*src\s*=\s*["']([^"']+)["'][^>]*>/gi, (_, s) => {
+      const id = registerImgSrc(s);
+      if (!id) return "";
+      extractedCount++;
+      return `\n[[MCQ_IMG:${id}]]\n`;
+    });
+    out = out
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<\/(?:p|div|li|tr|h[1-6])>/gi, "\n")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/[ \t]+\n/g, "\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+    return { text: out, inlineImages, imageCount: extractedCount };
+  }
+
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const buffer = [];
+
+  function endsWithNewline(buf) {
+    for (let i = buf.length - 1; i >= 0; i--) {
+      if (!buf[i]) continue;
+      return buf[i].endsWith("\n");
+    }
+    return true;
+  }
+
+  function currentLineTail(buf) {
+    let tail = "";
+    for (let i = buf.length - 1; i >= 0; i--) {
+      const s = buf[i];
+      if (!s) continue;
+      const nl = s.lastIndexOf("\n");
+      if (nl !== -1) {
+        tail = s.slice(nl + 1) + tail;
+        break;
+      }
+      tail = s + tail;
+    }
+    return tail.trim();
+  }
+
+  function detectListType(olEl) {
+    const tAttr = (olEl.getAttribute && olEl.getAttribute("type")) || "";
+    if (tAttr) return tAttr;
+    const style = (olEl.getAttribute && olEl.getAttribute("style")) || "";
+    const m = style.match(/list-style-type\s*:\s*([a-z\-]+)/i);
+    return m ? m[1].toLowerCase() : "1";
+  }
+
+  function walkNode(node, outBuf) {
+    if (!node) return;
+    if (node.nodeType === 3) {
+      const val = (node.nodeValue || "").replace(/[\r\n\t]+/g, " ");
+      if (!val.trim() && endsWithNewline(outBuf)) return;
+      outBuf.push(val);
+      return;
+    }
+    if (node.nodeType !== 1) return;
+
+    const tag = (node.tagName || "").toUpperCase();
+    if (tag === "SCRIPT" || tag === "STYLE") return;
+
+    if (tag === "BR") {
+      outBuf.push("\n");
+      return;
+    }
+
+    if (tag === "IMG") {
+      const id = registerImgSrc(node.getAttribute("src") || "");
+      if (!id) return;
+      extractedCount++;
+      const token = `[[MCQ_IMG:${id}]]`;
+      const tail = currentLineTail(outBuf);
+      // Keep inline with option markers like "A." / "(A)" or adjacent images; otherwise put image cleanly on its own line
+      if (!tail || /^(?:\([A-Ea-e1-5]\)|[A-Ea-e1-5][\.\)]|\[\[MCQ_IMG:[^\]]+\]\])$/i.test(tail)) {
+        const prevEndsWithWs = outBuf.length > 0 && /\s$/.test(outBuf[outBuf.length - 1]);
+        if (tail && !prevEndsWithWs) outBuf.push(" ");
+        outBuf.push(token);
+      } else {
+        outBuf.push("\n" + token + "\n");
+      }
+      return;
+    }
+
+    if ((tag === "SUP" || tag === "SUB") && !node.querySelector("img")) {
+      const inner = (node.textContent || "").trim();
+      if (inner && inner.length <= 14) {
+        const lowerTag = tag.toLowerCase();
+        outBuf.push(`<${lowerTag}>${inner}</${lowerTag}>`);
+        return;
+      }
+    }
+
+    if (tag === "TABLE") {
+      if (!endsWithNewline(outBuf)) outBuf.push("\n");
+      const rows = node.querySelectorAll(":scope > thead > tr, :scope > tbody > tr, :scope > tfoot > tr, :scope > tr");
+      const targetRows = rows.length > 0 ? rows : node.querySelectorAll("tr");
+      targetRows.forEach((tr) => {
+        const cellTexts = [];
+        const cells = tr.querySelectorAll(":scope > th, :scope > td");
+        const targetCells = cells.length > 0 ? cells : tr.querySelectorAll("th, td");
+        targetCells.forEach((cell) => {
+          const cBuf = [];
+          cell.childNodes.forEach((ch) => walkNode(ch, cBuf));
+          const txt = cBuf.join("").replace(/[ \t]+\n/g, "\n").replace(/\n+/g, "\n").trim();
+          if (txt) cellTexts.push(txt);
+        });
+        if (cellTexts.length > 0) {
+          const hasMultiLineCell = cellTexts.some(c => c.includes("\n") || hasMcqInlineImageToken(c));
+          outBuf.push(hasMultiLineCell ? cellTexts.join("\n") : cellTexts.join("   "));
+          outBuf.push("\n");
+        }
+      });
+      return;
+    }
+
+    if (tag === "OL" || tag === "UL") {
+      if (!endsWithNewline(outBuf)) outBuf.push("\n");
+      const isOrdered = (tag === "OL");
+      const listType = isOrdered ? detectListType(node) : "";
+      const startNum = isOrdered ? Math.max(0, (parseInt(node.getAttribute("start") || "1", 10) || 1) - 1) : 0;
+      let liIdx = 0;
+
+      Array.from(node.children || []).forEach((child) => {
+        if ((child.tagName || "").toUpperCase() !== "LI") {
+          walkNode(child, outBuf);
+          return;
+        }
+        const liBuf = [];
+        child.childNodes.forEach((ch) => walkNode(ch, liBuf));
+        let liText = liBuf.join("").replace(/[ \t]+\n/g, "\n").trim();
+        if (liText && isOrdered) {
+          const isAlphaList = /^[Aa]$/.test(listType) || listType.includes("alpha");
+          const alreadyPrefixed = /^\s*(?:Q\.?\s*\d+|\d+[\.\)\:\-]\s+|[A-Ea-e][\.\)]\s+|\([A-Ea-e1-5]\)\s*|[IVXivx]+[\.\)]\s+)/i.test(liText) ||
+            (!isAlphaList && /^\s*\[\[MCQ_IMG:/i.test(liText));
+          if (!alreadyPrefixed) {
+            const label = formatOlMarker(startNum + liIdx, listType);
+            liText = `${label}. ${liText}`;
+          }
+        }
+        liIdx++;
+        if (liText) {
+          if (!endsWithNewline(outBuf)) outBuf.push("\n");
+          outBuf.push(liText + "\n");
+        }
+      });
+      return;
+    }
+
+    const isBlock = /^(?:P|DIV|H[1-6]|BLOCKQUOTE|SECTION|ARTICLE|HEADER|FOOTER)$/.test(tag);
+    if (isBlock && !endsWithNewline(outBuf)) {
+      outBuf.push("\n");
+    }
+    node.childNodes.forEach((ch) => walkNode(ch, outBuf));
+    if (isBlock && !endsWithNewline(outBuf)) {
+      outBuf.push("\n");
+    }
+  }
+
+  walkNode(doc.body, buffer);
+  const text = buffer.join("")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n[ \t]+/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+  return { text, inlineImages, imageCount: extractedCount };
+}
+
+// ==========================================
 // 1-CLICK MCQ LANGUAGE TRANSLATOR ENGINE
 // ==========================================
 let isMcqTranslating = false;
 
+async function translateSinglePreservingMcqImages(text, fromLang, toLang) {
+  if (!hasMcqInlineImageToken(text)) {
+    return await translateSingleText(text, fromLang, toLang);
+  }
+  const parts = splitTextAroundMcqImageTokens(text);
+  const out = [];
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    if (p.type === "image") {
+      out.push(p.raw);
+    } else if (p.text && p.text.trim()) {
+      const leadingSpace = /^\s+/.test(p.text) ? " " : "";
+      const trailingSpace = /\s+$/.test(p.text) ? " " : "";
+      const trans = await translateSingleText(p.text.trim(), fromLang, toLang);
+      out.push(leadingSpace + trans + trailingSpace);
+    } else {
+      out.push(p.text);
+    }
+  }
+  return out.join("");
+}
+
 async function translateMcqLine(line, fromLang, toLang) {
   const trimmed = line.trim();
   if (!trimmed) return line;
+  if (isPureMcqImageLine(trimmed)) return line;
 
   // 1. Answer lines (e.g. "Ans: B", "उत्तर: (B)", "Answer: C")
   const ansMatch = trimmed.match(/^(?:Ans(?:wer)?|उत्तर)\s*[:\-]\s*(\(?[A-Da-d1-4]\)?)/i);
@@ -1784,7 +2170,7 @@ async function translateMcqLine(line, fromLang, toLang) {
     for (const m of optMatches) {
       const label = m[1].toUpperCase();
       const optText = m[2].trim();
-      const transOpt = await translateSingleText(optText, fromLang, toLang);
+      const transOpt = await translateSinglePreservingMcqImages(optText, fromLang, toLang);
       reconstructed += `(${label}) ${transOpt}  `;
     }
     return reconstructed.trim();
@@ -1795,7 +2181,7 @@ async function translateMcqLine(line, fromLang, toLang) {
   if (singleOptMatch) {
     const label = singleOptMatch[1];
     const optText = singleOptMatch[2].trim();
-    const transOpt = await translateSingleText(optText, fromLang, toLang);
+    const transOpt = await translateSinglePreservingMcqImages(optText, fromLang, toLang);
     return `${label} ${transOpt}`;
   }
 
@@ -1804,7 +2190,7 @@ async function translateMcqLine(line, fromLang, toLang) {
   if (qNumMatch) {
     const prefix = qNumMatch[1];
     const qBody = qNumMatch[2];
-    const transBody = await translateSingleText(qBody, fromLang, toLang);
+    const transBody = await translateSinglePreservingMcqImages(qBody, fromLang, toLang);
     return `${prefix}${transBody}`;
   }
 
@@ -1813,12 +2199,12 @@ async function translateMcqLine(line, fromLang, toLang) {
   if (solPointMatch) {
     const pfx = solPointMatch[1];
     const body = solPointMatch[2];
-    const transBody = await translateSingleText(body, fromLang, toLang);
+    const transBody = await translateSinglePreservingMcqImages(body, fromLang, toLang);
     return `${pfx}${transBody}`;
   }
 
-  // Default: translate entire line
-  return await translateSingleText(trimmed, fromLang, toLang);
+  // Default: translate entire line while preserving inline image tags
+  return await translateSinglePreservingMcqImages(trimmed, fromLang, toLang);
 }
 
 async function convertMcqLanguageBatch(fromLang, toLang) {
@@ -3561,7 +3947,7 @@ function parseRawMcqContent(rawText) {
           const isStatementOrMatchContext = /(?:निम्नलिखित|कथनों|विचार|कथन|विकल्प|सही|गलत|कूट|युग्म|जोड़[ाे]|Statements?|Consider|Correct|Incorrect|Pairs?|Match|सुमेलित|सूची|Column|List|स्तंभ|Code)/i.test(blockText);
           let hasAheadCodeOrOpts = isStatementOrMatchContext || isInsideMatchBlock;
           if (!hasAheadCodeOrOpts && parsedNum === 1) {
-            const lookaheadSlice = lines.slice(i + 1, Math.min(lines.length, i + 10)).join("\n");
+            const lookaheadSlice = lines.slice(i + 1, Math.min(lines.length, i + 16)).join("\n");
             hasAheadCodeOrOpts = /(?:\([A-D]\)|(?:^|\n)[A-D][\.\)])[\s\S]*(?:\([B-D]\)|(?:^|\n)[B-D][\.\)])/.test(lookaheadSlice);
           }
 
@@ -4016,6 +4402,7 @@ function detectAndExtractMatchTable(rawLines, fullQuestionText = "") {
     /^\s*(?:Column\s*[A-Da-d1-4]|सूची\s*[\-\–]?\s*[IVX1-4अ-ह]+)\s*(?:\([^\)]+\))?\s*[:\-\—]?\s*$/i.test(s);
 
   const isStopLine = (s) =>
+    isPureMcqImageLine(s) ||
     /^(?:कूट|कोड|Code|Codes|नीचे दिए|उपरोक्त)\b/i.test(s) ||
     /^\([A-D]\)\s/.test(s);
 
@@ -4024,6 +4411,7 @@ function detectAndExtractMatchTable(rawLines, fullQuestionText = "") {
   // Pattern 1: Same-line space/tab/pipe separated (e.g. "सूची-I (नदी)     सूची-II (उद्गम)")
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
+    if (isPureMcqImageLine(line)) continue;
     const parts = line.split(/\s{2,}|\t|\s*\|\s*/).map(p => p.trim()).filter(Boolean);
     if (parts.length >= 2) {
       const isFirstHeader = isMatchHeader(parts[0]) || isMatchHeader(parts[1]) || /(?:सूची|Column|List|कॉलम|स्तंभ)/i.test(line);
@@ -4305,6 +4693,10 @@ function formatMcqQuestionBody(rawQuestion) {
   const romanLineCount = lines.filter(l => /^(?:I|II|III|IV|V|VI)[\.\)]?\s+/.test(l)).length;
 
   function formatStatementOrPlainLine(line, idx, allLines) {
+    if (isPureMcqImageLine(line)) {
+      const block = renderMcqInlineImageBlockHtml(line, "question");
+      if (block) return block;
+    }
     const arMatch = line.match(/^((?:अभिकथन|कारण|कथन)\s*(?:\([A-Za-z0-9]+\)|[A-Za-z0-9]+)\s*[:\-\—]?)\s*(.*)$/i) ||
       line.match(/^((?:Assertion|Reason|Statement)\s*(?:\([A-Za-z0-9]+\)|[A-Za-z0-9]+)\s*[:\-\—]?)\s*(.*)$/i);
     // Recognizes "1. X", "1) X", "(1) X", "1- X", "1 X", "१. X" (only numbers 1-12, never years like 1940)
@@ -4338,7 +4730,10 @@ function formatMcqQuestionBody(rawQuestion) {
 
     if (matchTableData.beforeLines && matchTableData.beforeLines.length > 0) {
       matchTableData.beforeLines.forEach(l => {
-        if (l) formattedBlocks.push('<div>' + highlightFormattedText(l) + '</div>');
+        if (!l) return;
+        formattedBlocks.push(isPureMcqImageLine(l)
+          ? (renderMcqInlineImageBlockHtml(l, "question") || '<div>' + highlightFormattedText(l) + '</div>')
+          : '<div>' + highlightFormattedText(l) + '</div>');
       });
     }
 
@@ -4420,12 +4815,15 @@ function createMcqDomElement(item) {
       '</div>';
   } else if (item.options && item.options.length > 0) {
     let optLayoutClass = "mcq-options-grid2x2";
+    const hasImgOption = item.options.some(o => hasMcqInlineImageToken(o.text));
     if (appState.mcq && appState.mcq.optionsLayout === "grid2x2") {
       optLayoutClass = "mcq-options-grid2x2";
     } else if (appState.mcq && appState.mcq.optionsLayout === "inline4") {
-      optLayoutClass = "mcq-options-inline4";
+      optLayoutClass = hasImgOption ? "mcq-options-grid2x2" : "mcq-options-inline4";
     } else if (appState.mcq && appState.mcq.optionsLayout === "stacked") {
       optLayoutClass = "mcq-options-stacked";
+    } else if (hasImgOption) {
+      optLayoutClass = "mcq-options-grid2x2";
     } else {
       const lengths = item.options.map(o => (o.text || "").length);
       const maxOptLen = Math.max(...lengths);
@@ -4446,7 +4844,7 @@ function createMcqDomElement(item) {
         return (
           '<div class="mcq-opt-item' + (isCorrect ? ' mcq-opt-highlighted-correct' : '') + '">' +
           '<span class="mcq-opt-label">(' + escapeHtml(opt.label) + ')</span>' +
-          '<span class="mcq-opt-text">' + highlightFormattedText(opt.text) + '</span>' +
+          '<span class="mcq-opt-text">' + highlightFormattedText(opt.text, "option") + '</span>' +
           '</div>'
         );
       }).join("") +
@@ -4740,7 +5138,15 @@ function formatMcqSolutionHtml(rawSol) {
 
   const htmlPoints = points.map((pt, idx) => {
     const isFirst = (idx === 0);
-    const safeText = highlightFormattedText(pt);
+    if (isPureMcqImageLine(pt)) {
+      const imgBlock = renderMcqInlineImageBlockHtml(pt, "solution");
+      if (imgBlock) {
+        return isFirst
+          ? `<div class="mcq-sol-point mcq-sol-point-first"><strong class="mcq-sol-label">Solution:</strong></div>${imgBlock}`
+          : imgBlock;
+      }
+    }
+    const safeText = highlightFormattedText(pt, "solution");
     if (isFirst) {
       return `<div class="mcq-sol-point mcq-sol-point-first"><strong class="mcq-sol-label">Solution:</strong> <span class="mcq-sol-point-text">${safeText}</span></div>`;
     }
@@ -4913,19 +5319,46 @@ function flattenSolutionItemsToSubItems(solutionItems, targetLineChars = 28) {
       itemId: i
     });
 
+    let hasEmittedFirstLabel = false;
     for (let p = 0; p < points.length; p++) {
-      const chunks = splitSolutionPointIntoLineChunks(points[p], targetLineChars);
-      for (let c = 0; c < chunks.length; c++) {
-        subItems.push({
-          type: "chunk",
-          qNum,
-          cleanAns,
-          itemId: i,
-          pointIdx: p,
-          isPointStart: (c === 0),
-          isFirstPointOfQuestion: (p === 0 && c === 0),
-          text: chunks[c]
-        });
+      const segs = splitTextAroundMcqImageTokens(points[p]);
+      let chunkGroupSeq = 0;
+      for (let s = 0; s < segs.length; s++) {
+        const seg = segs[s];
+        if (seg.type === "image") {
+          const isFirst = !hasEmittedFirstLabel;
+          hasEmittedFirstLabel = true;
+          subItems.push({
+            type: "image",
+            qNum,
+            cleanAns,
+            itemId: i,
+            pointIdx: p,
+            imgId: seg.id,
+            isFirstPointOfQuestion: isFirst
+          });
+          chunkGroupSeq++;
+          continue;
+        }
+        const segText = (seg.text || "").trim();
+        if (!segText) continue;
+        const chunks = splitSolutionPointIntoLineChunks(segText, targetLineChars);
+        const segPointIdx = chunkGroupSeq === 0 ? p : `${p}_s${chunkGroupSeq}`;
+        for (let c = 0; c < chunks.length; c++) {
+          const isFirst = !hasEmittedFirstLabel;
+          hasEmittedFirstLabel = true;
+          subItems.push({
+            type: "chunk",
+            qNum,
+            cleanAns,
+            itemId: i,
+            pointIdx: segPointIdx,
+            isPointStart: (c === 0),
+            isFirstPointOfQuestion: isFirst,
+            text: chunks[c]
+          });
+        }
+        chunkGroupSeq++;
       }
     }
   }
@@ -4948,9 +5381,19 @@ function renderSingleSubItemHtml(subItem) {
       </div>
     `.trim();
   }
+  if (subItem.type === "image") {
+    const imgHtml = renderMcqInlineImageTagHtml(subItem.imgId, "solution");
+    if (!imgHtml) return "";
+    return `
+      <div class="mcq-sol-subitem mcq-sol-subitem-img gs-document-font" data-qnum="${subItem.qNum}">
+        ${subItem.isFirstPointOfQuestion ? '<div class="mcq-sol-point mcq-sol-point-first"><strong class="mcq-sol-label">Solution:</strong></div>' : ''}
+        <div class="mcq-sol-diagram-wrapper">${imgHtml}</div>
+      </div>
+    `.trim();
+  }
   const isEmpty = subItem.text === "No solution provided";
   const safeText = (typeof highlightFormattedText === "function")
-    ? highlightFormattedText(subItem.text)
+    ? highlightFormattedText(subItem.text, "solution")
     : escapeHtml(subItem.text);
   const cls = subItem.isPointStart ? "mcq-sol-point-start" : "mcq-sol-point-cont";
   return `
@@ -4964,7 +5407,9 @@ function renderSingleSubItemHtml(subItem) {
 
 function createMcqSolutionSubItemDom(subItem) {
   if (typeof document === "undefined" || !document.createElement) {
-    return { offsetHeight: subItem.type === "head" ? 18 : 15 };
+    if (subItem.type === "head") return { offsetHeight: 18 };
+    if (subItem.type === "image") return { offsetHeight: 75 };
+    return { offsetHeight: 15 };
   }
   const temp = document.createElement("div");
   temp.innerHTML = renderSingleSubItemHtml(subItem);
@@ -4991,8 +5436,9 @@ function renderMergedSolutionColumnHtml(colSubItems) {
       continue;
     }
 
-    if (sub.type === "head") {
-      htmlParts.push(renderSingleSubItemHtml(sub));
+    if (sub.type === "head" || sub.type === "image") {
+      const rendered = renderSingleSubItemHtml(sub);
+      if (rendered) htmlParts.push(rendered);
       idx++;
       continue;
     }
@@ -7419,7 +7865,8 @@ const HINDI_SPELLING_DICTIONARY = [
  */
 function runFullCorrections(text) {
   if (!text) return { text: "", formulaFixCount: 0, spellingFixCount: 0 };
-  let str = text;
+  const imgMasked = maskMcqImageTokens(text);
+  let str = imgMasked.masked;
   let formulaFixCount = 0;
   let spellingFixCount = 0;
 
@@ -7464,7 +7911,7 @@ function runFullCorrections(text) {
     }
   }
 
-  return { text: str, formulaFixCount, spellingFixCount };
+  return { text: unmaskMcqImageTokens(str, imgMasked.tokens), formulaFixCount, spellingFixCount };
 }
 
 // Helper: Format and Highlight Text (Formulas + Search)
@@ -7479,7 +7926,7 @@ function applySearchHighlightToHtml(html, query) {
   }).join("");
 }
 
-function highlightFormattedText(text) {
+function formatPlainTextSegment(text) {
   if (!text) return "";
   let processed = text;
   if (appState.autoFormatFormulas) {
@@ -7488,6 +7935,20 @@ function highlightFormattedText(text) {
   const safe = escapeHtmlPreservingTags(processed);
   if (!appState.searchQuery || !appState.searchQuery.trim()) return safe;
   return applySearchHighlightToHtml(safe, appState.searchQuery);
+}
+
+function highlightFormattedText(text, imgContext = "question") {
+  if (!text) return "";
+  if (typeof hasMcqInlineImageToken !== "function" || !hasMcqInlineImageToken(text)) {
+    return formatPlainTextSegment(text);
+  }
+  return splitTextAroundMcqImageTokens(text).map((part) => {
+    if (part.type === "image") {
+      const rendered = renderMcqInlineImageTagHtml(part.id, imgContext);
+      return rendered || escapeHtml(part.raw);
+    }
+    return formatPlainTextSegment(part.text);
+  }).join("");
 }
 
 // ==========================================
@@ -8774,13 +9235,41 @@ function setupEventListeners() {
     });
   });
 
-  // MCQ Content Textarea
+  // MCQ Content Textarea (plus Rich Word/HTML clipboard image paste extraction)
   const textareaMcq = document.getElementById("textarea-mcq-content");
   if (textareaMcq) {
     textareaMcq.addEventListener("input", (e) => {
       if (!appState.mcq) appState.mcq = {};
       appState.mcq.rawMcqContent = e.target.value;
       renderDocument();
+    });
+    textareaMcq.addEventListener("paste", async (e) => {
+      try {
+        const htmlData = e.clipboardData && e.clipboardData.getData("text/html");
+        if (!htmlData || !/<img\b[^>]+src\s*=\s*["'](?:data:image\/(?!x-emf|x-wmf)|https?:\/\/)/i.test(htmlData)) {
+          return;
+        }
+        e.preventDefault();
+        if (!appState.mcq) appState.mcq = {};
+        const extracted = extractMcqFromDocxHtml(htmlData, appState.mcq.inlineImages || {});
+        if (!extracted || !extracted.text) return;
+        await preloadMcqImageDimensions(extracted.inlineImages);
+        appState.mcq.inlineImages = extracted.inlineImages;
+
+        const start = typeof textareaMcq.selectionStart === "number" ? textareaMcq.selectionStart : textareaMcq.value.length;
+        const end = typeof textareaMcq.selectionEnd === "number" ? textareaMcq.selectionEnd : textareaMcq.value.length;
+        const curVal = textareaMcq.value || "";
+        const nextVal = curVal.slice(0, start) + extracted.text + curVal.slice(end);
+        textareaMcq.value = nextVal;
+        appState.mcq.rawMcqContent = nextVal;
+        renderAttachedImagesList();
+        renderDocument();
+        if (extracted.imageCount > 0) {
+          showToast(`📸 Pasted MCQ text & ${extracted.imageCount} embedded image(s)!`, "success");
+        }
+      } catch (pasteErr) {
+        console.warn("Rich paste fallback to plain text:", pasteErr);
+      }
     });
   }
 
@@ -8795,25 +9284,55 @@ function setupEventListeners() {
       if (fileName.endsWith(".docx") || fileName.endsWith(".doc")) {
         if (typeof mammoth !== "undefined") {
           const reader = new FileReader();
-          reader.onload = (loadEvt) => {
+          reader.onload = async (loadEvt) => {
             const arrayBuffer = loadEvt.target.result;
-            mammoth.extractRawText({ arrayBuffer: arrayBuffer })
-              .then((result) => {
-                const text = result.value || "";
-                if (!text.trim()) {
-                  showToast(`Word file "${file.name}" contained no readable text.`, "error");
-                  return;
-                }
-                if (!appState.mcq) appState.mcq = {};
-                appState.mcq.rawMcqContent = text;
-                setValue("textarea-mcq-content", text);
-                renderDocument();
-                showToast(`📄 Extracted questions from "${file.name}"!`, "success");
-              })
-              .catch((err) => {
-                console.error("Mammoth error:", err);
-                showToast("Error extracting Word document: " + err.message, "error");
-              });
+            try {
+              let extractedText = "";
+              let extractedImages = {};
+              let extractedImageCount = 0;
+
+              if (typeof mammoth.convertToHtml === "function") {
+                const convertOpts = (mammoth.images && typeof mammoth.images.imgElement === "function")
+                  ? {
+                      convertImage: mammoth.images.imgElement((image) =>
+                        image.read("base64").then((base64Data) => ({
+                          src: `data:${image.contentType || "image/png"};base64,${base64Data}`
+                        }))
+                      )
+                    }
+                  : undefined;
+                const htmlRes = await mammoth.convertToHtml({ arrayBuffer }, convertOpts);
+                const parsed = extractMcqFromDocxHtml(htmlRes.value || "", {});
+                extractedText = parsed.text || "";
+                extractedImages = parsed.inlineImages || {};
+                extractedImageCount = parsed.imageCount || 0;
+              }
+
+              if (!extractedText.trim() && typeof mammoth.extractRawText === "function") {
+                const rawRes = await mammoth.extractRawText({ arrayBuffer });
+                extractedText = rawRes.value || "";
+              }
+
+              if (!extractedText.trim() && extractedImageCount === 0) {
+                showToast(`Word file "${file.name}" contained no readable text or images.`, "error");
+                return;
+              }
+
+              await preloadMcqImageDimensions(extractedImages);
+              if (!appState.mcq) appState.mcq = {};
+              appState.mcq.inlineImages = extractedImages;
+              appState.mcq.rawMcqContent = extractedText;
+              setValue("textarea-mcq-content", extractedText);
+              renderAttachedImagesList();
+              renderDocument();
+              const imgNote = extractedImageCount > 0 ? ` & ${extractedImageCount} pic(s)` : "";
+              showToast(`📄 Extracted questions${imgNote} from "${file.name}"!`, "success");
+            } catch (err) {
+              console.error("Mammoth error:", err);
+              showToast("Error extracting Word document: " + err.message, "error");
+            } finally {
+              inputMcqUpload.value = "";
+            }
           };
           reader.readAsArrayBuffer(file);
         } else {
@@ -8828,6 +9347,7 @@ function setupEventListeners() {
           setValue("textarea-mcq-content", text);
           renderDocument();
           showToast(`📄 Loaded "${file.name}" successfully!`, "success");
+          inputMcqUpload.value = "";
         };
         reader.readAsText(file);
       }
@@ -8879,7 +9399,9 @@ function setupEventListeners() {
       if (confirm("Clear all MCQ questions from the input area?")) {
         if (!appState.mcq) appState.mcq = {};
         appState.mcq.rawMcqContent = "";
+        appState.mcq.inlineImages = {};
         setValue("textarea-mcq-content", "");
+        renderAttachedImagesList();
         renderDocument();
         showToast("MCQ content cleared.", "info");
       }
@@ -9913,22 +10435,28 @@ function renderAttachedImagesList() {
 
   const imagesMap = (appState.mcq && appState.mcq.questionImages) ? appState.mcq.questionImages : {};
   const qNums = Object.keys(imagesMap).map(Number).sort((a, b) => a - b);
+  const inlineMap = (appState.mcq && appState.mcq.inlineImages) ? appState.mcq.inlineImages : {};
+  const inlineIds = Object.keys(inlineMap).filter((id) => {
+    const entry = inlineMap[id];
+    return Boolean(typeof entry === "string" ? entry : (entry && entry.src));
+  });
 
+  const totalCount = qNums.length + inlineIds.length;
   if (countBadge) {
-    countBadge.innerText = `${qNums.length} Attached`;
+    countBadge.innerText = `${totalCount} Attached`;
   }
 
-  if (qNums.length === 0) {
-    listEl.innerHTML = `<p class="text-xs text-slate-400 italic">No images attached yet. Select a question above to insert a diagram.</p>`;
+  if (totalCount === 0) {
+    listEl.innerHTML = `<p class="text-xs text-slate-400 italic">No images attached yet. Select a question above or upload a .docx file with figures.</p>`;
     return;
   }
 
-  listEl.innerHTML = qNums.map(qNum => {
+  const manualCards = qNums.map(qNum => {
     const dataUrl = imagesMap[qNum];
     return `
       <div class="flex items-center justify-between p-2 bg-slate-50 border border-slate-200 rounded-lg hover:border-red-300 transition">
         <div class="flex items-center gap-2.5">
-          <img src="${dataUrl}" class="w-10 h-10 object-contain rounded border border-slate-300 bg-white" alt="Q${qNum}">
+          <img src="${escapeHtml(dataUrl)}" class="w-10 h-10 object-contain rounded border border-slate-300 bg-white" alt="Q${qNum}">
           <div>
             <span class="text-xs font-bold text-red-600">Question #${qNum}</span>
             <div class="text-[10px] text-slate-500">Diagram / Figure Attached</div>
@@ -9939,8 +10467,45 @@ function renderAttachedImagesList() {
         </button>
       </div>
     `;
-  }).join("");
+  });
+
+  const inlineCards = inlineIds.map((id) => {
+    const entry = getMcqInlineImageEntry(id);
+    if (!entry) return "";
+    return `
+      <div class="flex items-center justify-between p-2 bg-blue-50/40 border border-blue-200 rounded-lg hover:border-blue-400 transition">
+        <div class="flex items-center gap-2.5">
+          <img src="${escapeHtml(entry.src)}" class="w-10 h-10 object-contain rounded border border-slate-300 bg-white" alt="${escapeHtml(id)}">
+          <div>
+            <span class="text-xs font-bold text-blue-700">Doc Pic (${escapeHtml(id)})</span>
+            <div class="text-[10px] text-slate-500 font-mono">[[MCQ_IMG:${escapeHtml(id)}]]</div>
+          </div>
+        </div>
+        <button type="button" onclick="deleteInlineMcqImage('${escapeHtml(id)}')" class="px-2 py-1 text-xs text-rose-600 hover:bg-rose-50 rounded transition font-semibold cursor-pointer">
+          ✕ Remove
+        </button>
+      </div>
+    `;
+  });
+
+  listEl.innerHTML = manualCards.concat(inlineCards).join("");
 }
+
+function deleteInlineMcqImage(imgId) {
+  if (appState.mcq && appState.mcq.inlineImages && appState.mcq.inlineImages[imgId]) {
+    delete appState.mcq.inlineImages[imgId];
+    const escapedId = String(imgId).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const tokenRe = new RegExp(`\\s*(?:\\[\\[MCQ_IMG:${escapedId}\\]\\]|\\[(?:DOCX_IMG|MCQ_IMG)\\s*:\\s*${escapedId}\\])\\s*`, "gi");
+    if (appState.mcq.rawMcqContent) {
+      appState.mcq.rawMcqContent = appState.mcq.rawMcqContent.replace(tokenRe, "\n").replace(/\n{3,}/g, "\n\n").trim();
+      setValue("textarea-mcq-content", appState.mcq.rawMcqContent);
+    }
+    renderAttachedImagesList();
+    renderDocument();
+    showToast(`Removed embedded image ${imgId}`, "info");
+  }
+}
+window.deleteInlineMcqImage = deleteInlineMcqImage;
 
 function deleteAttachedDiagram(qNum) {
   if (appState.mcq && appState.mcq.questionImages && appState.mcq.questionImages[qNum]) {
