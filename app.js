@@ -1209,7 +1209,12 @@ const DEFAULT_STATE = {
     outerFrame: "none", // "none", "single", "double"
     rawMcqContent: SAMPLE_MCQ_DATASETS.biharPolice,
     questionImages: {}, // map of { 1: dataUrl, 4: dataUrl, ... }
-    inlineImages: {} // map of { doc_1: { src, width, height }, ... }
+    inlineImages: {}, // map of { doc_1: { src, width, height }, ... }
+    page1CoverBanner: "", // Data URL for Page-1-only Top Cover Banner above questions
+    page1CoverBannerHeightMm: 82,
+    page1CoverBannerWidth: 0,
+    page1CoverBannerHeightPx: 0,
+    page1CoverHideHeader: true
   },
 
   // Smart Book & Notes Studio State (53-Page Class Notes & Complete Booklet Format)
@@ -1426,7 +1431,7 @@ function saveSettingsToStorage(showNotice = false, customMsg = "") {
         watermarkMode: appState.watermarkMode,
         watermarkPos: appState.watermarkPos,
         watermarkOpacity: appState.watermarkOpacity,
-        mcq: { ...appState.mcq, rawMcqContent: "", questionImages: {}, inlineImages: {} },
+        mcq: { ...appState.mcq, rawMcqContent: "", questionImages: {}, inlineImages: {}, page1CoverBanner: "" },
         book: { ...appState.book, rawBookContent: "" },
         slide: { ...appState.slide, rawContent: "" }
       };
@@ -1446,7 +1451,7 @@ function saveSettingsToStorage(showNotice = false, customMsg = "") {
         ...appState,
         fullA4Photos: { topPages: [], bottomPages: [] },
         inPageBanners: { headerBanner: "", footerBanner: "" },
-        mcq: { ...(appState.mcq || {}), questionImages: {}, inlineImages: {} }
+        mcq: { ...(appState.mcq || {}), questionImages: {}, inlineImages: {}, page1CoverBanner: "" }
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(liteSave));
       updateSaveIndicatorUI(true);
@@ -4738,13 +4743,20 @@ function probeA4ColumnMetrics(measureSandbox, probeSheet, colSelector, fallbackW
     heightPx = colEl.clientHeight - padT - padB;
     hasRealLayout = (widthPx >= 80 && heightPx >= 100);
 
-    if (heightPx > 450 && appState.inPageBanners) {
-      const bannerImgs = probeSheet.querySelectorAll(".mcq-inpage-banner img");
-      bannerImgs.forEach((img) => {
-        if ((img.offsetHeight || 0) < 8) {
-          heightPx -= Math.round(22 * 3.7795);
-        }
-      });
+    if (heightPx > 450) {
+      if (appState.inPageBanners) {
+        const bannerImgs = probeSheet.querySelectorAll(".mcq-inpage-banner img");
+        bannerImgs.forEach((img) => {
+          if ((img.offsetHeight || 0) < 8) {
+            heightPx -= Math.round(22 * 3.7795);
+          }
+        });
+      }
+      const p1CoverEl = probeSheet.querySelector(".mcq-page1-cover-banner img");
+      if (p1CoverEl && (p1CoverEl.offsetHeight || 0) < 8) {
+        const maxMm = Math.max(40, Math.min(135, parseInt((appState.mcq && appState.mcq.page1CoverBannerHeightMm) || 82, 10) || 82));
+        heightPx -= Math.round((maxMm + 3) * 3.7795);
+      }
     }
   }
 
@@ -4777,20 +4789,38 @@ function fillSequentialColumn(items, itemRawHeights, itemGapPx, startIdx, capaci
   return { colItems, usedHeight: visualHeight, nextIdx: idx };
 }
 
+function getEffectivePage1CoverBannerMm() {
+  if (!appState.mcq || !appState.mcq.page1CoverBanner) return 0;
+  const maxMm = Math.max(40, Math.min(135, parseInt(appState.mcq.page1CoverBannerHeightMm || 82, 10) || 82));
+  const natW = Number(appState.mcq.page1CoverBannerWidth) || 0;
+  const natH = Number(appState.mcq.page1CoverBannerHeightPx) || 0;
+  if (natW > 0 && natH > 0) {
+    // 190mm is printable inner A4 width (210mm - 2*10mm)
+    return Math.min(maxMm, Math.max(20, Math.round((190 * natH) / natW)));
+  }
+  return maxMm;
+}
+
 function packMcqItemsAutoFit(items) {
   if (!items || items.length === 0) return [];
+  const hasPage1CoverBanner = Boolean(appState.mcq && appState.mcq.page1CoverBanner);
+  const effectiveBannerMm = getEffectivePage1CoverBannerMm();
+
   if (typeof document === "undefined" || !document.body) {
     const chunks = [];
     const perPage = Math.max(1, parseInt(appState.mcq.itemsPerPage) || 16);
     for (let i = 0; i < items.length; i += perPage) {
       const slice = items.slice(i, i + perPage);
       const half = Math.ceil(slice.length / 2);
+      const isFirst = (i === 0);
+      const p1Reduce = (isFirst && hasPage1CoverBanner) ? Math.round(effectiveBannerMm * 3.7795) : 0;
       chunks.push({
+        isFirstPage: isFirst,
         leftItems: slice.slice(0, half),
         rightItems: slice.slice(half),
         leftHeight: 0,
         rightHeight: 0,
-        colCapacityPx: 940,
+        colCapacityPx: Math.max(200, 940 - p1Reduce),
         leftFullPack: false,
         rightFullPack: false
       });
@@ -4813,26 +4843,45 @@ function packMcqItemsAutoFit(items) {
   const dividerStyle = (appState.mcq && appState.mcq.colDivider) || "solid";
   const fallbackWidthMm = dividerStyle === "none" ? 89 : 91.5;
 
-  let fallbackHeightMm = 262;
+  let baseFallbackMm = 262;
   if (
     (appState.mcq.topAppBannerText && appState.mcq.topAppBannerText.trim()) ||
     (appState.mcq.topAppPillText && appState.mcq.topAppPillText.trim())
   ) {
-    fallbackHeightMm -= 5.8;
+    baseFallbackMm -= 5.8;
   }
-  if (appState.inPageBanners && appState.inPageBanners.headerBanner) fallbackHeightMm -= 22;
-  if (appState.inPageBanners && appState.inPageBanners.footerBanner) fallbackHeightMm -= 22;
+  if (appState.inPageBanners && appState.inPageBanners.headerBanner) baseFallbackMm -= 22;
+  if (appState.inPageBanners && appState.inPageBanners.footerBanner) baseFallbackMm -= 22;
 
-  const probeSheet = createMcqA4PageElement({ leftItems: [], rightItems: [] }, 1, 1, false, items, false, "");
-  const colMetrics = probeA4ColumnMetrics(measureSandbox, probeSheet, ".mcq-col-left", fallbackWidthMm, fallbackHeightMm);
-  const maxColHeight = colMetrics.heightPx - 2;
+  const startPageNum = parseInt(appState.mcq.startingPageNumber, 10) || 1;
+  let p1FallbackMm = baseFallbackMm;
+  if (hasPage1CoverBanner) {
+    p1FallbackMm -= (effectiveBannerMm + 2.5);
+    if (appState.mcq.page1CoverHideHeader !== false) {
+      p1FallbackMm += 16; // Space freed when standard SET title bar is replaced by Cover Banner on Page 1
+    }
+  }
+  p1FallbackMm = Math.max(80, p1FallbackMm);
+
+  const probeSheetP1 = createMcqA4PageElement({ leftItems: [], rightItems: [], isFirstPage: true }, startPageNum, 1, false, items, false, "");
+  const colMetricsP1 = probeA4ColumnMetrics(measureSandbox, probeSheetP1, ".mcq-col-left", fallbackWidthMm, p1FallbackMm);
+  const page1MaxColHeight = Math.max(120, colMetricsP1.heightPx - 2);
+
+  let defaultMaxColHeight = page1MaxColHeight;
+  let measureColWidthPx = colMetricsP1.widthPx;
+  if (hasPage1CoverBanner) {
+    const probeSheetP2 = createMcqA4PageElement({ leftItems: [], rightItems: [], isFirstPage: false }, startPageNum + 1, 2, false, items, false, "");
+    const colMetricsP2 = probeA4ColumnMetrics(measureSandbox, probeSheetP2, ".mcq-col-left", fallbackWidthMm, baseFallbackMm);
+    defaultMaxColHeight = Math.max(200, colMetricsP2.heightPx - 2);
+    measureColWidthPx = colMetricsP2.widthPx;
+  }
 
   const mcqFont = (appState.mcq && appState.mcq.fontFamily) || "var(--font-devanagari)";
   measureSandbox.style.cssText = `
     position: absolute;
     left: -9999px;
     top: 0;
-    width: ${colMetrics.widthPx}px;
+    width: ${measureColWidthPx}px;
     display: flex;
     flex-direction: column;
     visibility: hidden;
@@ -4863,6 +4912,8 @@ function packMcqItemsAutoFit(items) {
     const perPage = Math.max(1, parseInt(appState.mcq.itemsPerPage) || 16);
     const chunks = [];
     for (let i = 0; i < items.length; i += perPage) {
+      const isFirstPage = (i === 0);
+      const activeCapacity = isFirstPage ? page1MaxColHeight : defaultMaxColHeight;
       const slice = items.slice(i, i + perPage);
       const sliceHeights = itemRawHeights.slice(i, i + perPage).map(h => h + itemSpacingPx);
       const isLastChunk = (i + perPage >= items.length);
@@ -4888,42 +4939,47 @@ function packMcqItemsAutoFit(items) {
       const rH = Math.max(0, sliceHeights.slice(optM).reduce((a, b) => a + b, 0) - itemSpacingPx);
 
       chunks.push({
+        isFirstPage,
         leftItems: lSlice,
         rightItems: rSlice,
         leftHeight: lH,
         rightHeight: rH,
-        colCapacityPx: maxColHeight,
-        leftFullPack: shouldApplyFullPackColumn(lSlice.length, lH, maxColHeight, stretchFullCols, isLastChunk),
-        rightFullPack: shouldApplyFullPackColumn(rSlice.length, rH, maxColHeight, stretchFullCols, isLastChunk)
+        colCapacityPx: activeCapacity,
+        leftFullPack: shouldApplyFullPackColumn(lSlice.length, lH, activeCapacity, stretchFullCols, isLastChunk),
+        rightFullPack: shouldApplyFullPackColumn(rSlice.length, rH, activeCapacity, stretchFullCols, isLastChunk)
       });
     }
     return chunks;
   }
 
   // Authentic Exam Book Top-to-Bottom Sequential Column Packing Engine:
-  // 1. Fills Left Column from top all the way down to maximum printable height.
-  // 2. Fills Right Column from top all the way down to maximum printable height.
-  // 3. Advances to next page ONLY when both columns are fully utilized.
+  // 1. Page 1 reserves space cleanly for Page-1 Cover Banner above Questions.
+  // 2. Fills Left Column from top down to activeCapacity, then Right Column down to activeCapacity.
+  // 3. Page 2..N fill full printable height cleanly without repeating Cover Banner.
   const pages = [];
   let itemIdx = 0;
 
   while (itemIdx < items.length) {
-    const leftPack = fillSequentialColumn(items, itemRawHeights, itemSpacingPx, itemIdx, maxColHeight);
+    const isFirstPage = (pages.length === 0);
+    const activeCapacity = isFirstPage ? page1MaxColHeight : defaultMaxColHeight;
+
+    const leftPack = fillSequentialColumn(items, itemRawHeights, itemSpacingPx, itemIdx, activeCapacity);
     itemIdx = leftPack.nextIdx;
 
-    const rightPack = fillSequentialColumn(items, itemRawHeights, itemSpacingPx, itemIdx, maxColHeight);
+    const rightPack = fillSequentialColumn(items, itemRawHeights, itemSpacingPx, itemIdx, activeCapacity);
     itemIdx = rightPack.nextIdx;
 
     const isLastPage = (itemIdx >= items.length);
 
     pages.push({
+      isFirstPage,
       leftItems: leftPack.colItems,
       rightItems: rightPack.colItems,
       leftHeight: leftPack.usedHeight,
       rightHeight: rightPack.usedHeight,
-      colCapacityPx: maxColHeight,
-      leftFullPack: shouldApplyFullPackColumn(leftPack.colItems.length, leftPack.usedHeight, maxColHeight, stretchFullCols, isLastPage),
-      rightFullPack: shouldApplyFullPackColumn(rightPack.colItems.length, rightPack.usedHeight, maxColHeight, stretchFullCols, isLastPage)
+      colCapacityPx: activeCapacity,
+      leftFullPack: shouldApplyFullPackColumn(leftPack.colItems.length, leftPack.usedHeight, activeCapacity, stretchFullCols, isLastPage),
+      rightFullPack: shouldApplyFullPackColumn(rightPack.colItems.length, rightPack.usedHeight, activeCapacity, stretchFullCols, isLastPage)
     });
   }
 
@@ -5603,6 +5659,33 @@ function createMcqA4PageElement(pageChunk, pageNum, totalPages, isLastPage, allI
     </div>
   `;
 
+  const startPNum = parseInt((appState.mcq && appState.mcq.startingPageNumber), 10) || 1;
+  const isFirstQuestionPage = (pageChunk && typeof pageChunk.isFirstPage === "boolean")
+    ? pageChunk.isFirstPage
+    : (pageNum === startPNum);
+  const page1BannerSrc = (isFirstQuestionPage && appState.mcq && appState.mcq.page1CoverBanner)
+    ? String(appState.mcq.page1CoverBanner).trim()
+    : "";
+  const hideStandardHeaderOnPage1 = Boolean(page1BannerSrc && appState.mcq && appState.mcq.page1CoverHideHeader !== false);
+
+  let page1CoverBannerHtml = "";
+  if (page1BannerSrc) {
+    const maxMm = Math.max(40, Math.min(135, parseInt(appState.mcq.page1CoverBannerHeightMm || 82, 10) || 82));
+    const bw = Number(appState.mcq.page1CoverBannerWidth) || 0;
+    const bh = Number(appState.mcq.page1CoverBannerHeightPx) || 0;
+    const wAttr = bw > 0 ? ` width="${bw}"` : "";
+    const hAttr = bh > 0 ? ` height="${bh}"` : "";
+    const arStyle = (bw > 0 && bh > 0) ? ` style="aspect-ratio: ${bw} / ${bh};"` : "";
+    page1CoverBannerHtml = `
+      <div class="mcq-page1-cover-banner" style="max-height: ${maxMm}mm;">
+        <img src="${escapeHtml(page1BannerSrc)}"${wAttr}${hAttr}${arStyle} alt="Page 1 Cover Banner">
+      </div>
+    `;
+  }
+
+  const topBannerBlock = hideStandardHeaderOnPage1 ? "" : topBannerHtml;
+  const standardHeaderBlock = hideStandardHeaderOnPage1 ? "" : headerHtml;
+
   // In-Page Promo Strip Banners (Image 1 style)
   const inPageHeaderBanner = (appState.inPageBanners && appState.inPageBanners.headerBanner)
     ? `<div class="mcq-inpage-banner"><img src="${appState.inPageBanners.headerBanner}" alt="Header Promo Banner"></div>`
@@ -5614,8 +5697,9 @@ function createMcqA4PageElement(pageChunk, pageNum, totalPages, isLastPage, allI
   sheet.innerHTML = `
     ${watermarkHtml}
     <div class="a4-sheet-inner">
-      ${topBannerHtml}
-      ${headerHtml}
+      ${page1CoverBannerHtml}
+      ${topBannerBlock}
+      ${standardHeaderBlock}
       ${inPageHeaderBanner}
       <div class="mcq-two-column-layout">
         <div class="mcq-col mcq-col-left${pageChunk && pageChunk.leftFullPack ? " col-full-pack" : ""}">
@@ -8770,6 +8854,11 @@ function syncInputsFromState() {
   renderBookInlineImagesList();
   renderFullA4PhotosList();
   renderInPageBannersPreview();
+  const p1HeightMm = (appState.mcq && appState.mcq.page1CoverBannerHeightMm) || 82;
+  setValue("input-mcq-page1-banner-height", p1HeightMm);
+  setText("val-mcq-page1-banner-height", `${p1HeightMm}mm`);
+  setChecked("check-mcq-page1-banner-hide-header", !appState.mcq || appState.mcq.page1CoverHideHeader !== false);
+  renderPage1CoverBannerPreview();
 }
 
 function setValue(id, val) {
@@ -10654,6 +10743,62 @@ function setupEventListeners() {
     }
   });
 
+  // Page-1 Top Cover Banner Above Questions (Same Page 1)
+  const p1CoverInput = document.getElementById("input-mcq-page1-banner-file");
+  const btnRemoveP1Cover = document.getElementById("btn-remove-mcq-page1-banner");
+  const p1HeightSlider = document.getElementById("input-mcq-page1-banner-height");
+  const p1HideHeaderCheck = document.getElementById("check-mcq-page1-banner-hide-header");
+
+  if (p1CoverInput) {
+    p1CoverInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (evt) => {
+        if (!appState.mcq) appState.mcq = {};
+        const dataUrl = evt.target.result;
+        const tempAsset = { tmp: { src: dataUrl, width: 0, height: 0 } };
+        await preloadMcqImageDimensions(tempAsset);
+        appState.mcq.page1CoverBanner = dataUrl;
+        appState.mcq.page1CoverBannerWidth = tempAsset.tmp.width || 0;
+        appState.mcq.page1CoverBannerHeightPx = tempAsset.tmp.height || 0;
+        renderPage1CoverBannerPreview();
+        renderDocument();
+        showToast("🖼️ Page-1 Cover Banner uploaded (questions packed below on Page 1)!", "success");
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+  if (btnRemoveP1Cover) {
+    btnRemoveP1Cover.addEventListener("click", () => {
+      if (appState.mcq) {
+        appState.mcq.page1CoverBanner = "";
+        appState.mcq.page1CoverBannerWidth = 0;
+        appState.mcq.page1CoverBannerHeightPx = 0;
+      }
+      if (p1CoverInput) p1CoverInput.value = "";
+      renderPage1CoverBannerPreview();
+      renderDocument();
+      showToast("Page-1 Cover Banner removed.", "info");
+    });
+  }
+  if (p1HeightSlider) {
+    p1HeightSlider.addEventListener("input", (e) => {
+      if (!appState.mcq) appState.mcq = {};
+      const val = Math.max(40, Math.min(135, parseInt(e.target.value, 10) || 82));
+      appState.mcq.page1CoverBannerHeightMm = val;
+      setText("val-mcq-page1-banner-height", `${val}mm`);
+      renderDocument();
+    });
+  }
+  if (p1HideHeaderCheck) {
+    p1HideHeaderCheck.addEventListener("change", (e) => {
+      if (!appState.mcq) appState.mcq = {};
+      appState.mcq.page1CoverHideHeader = Boolean(e.target.checked);
+      renderDocument();
+    });
+  }
+
   // In-Page Promo Strip Banners (Image 1)
   const inpageHeaderInput = document.getElementById("input-inpage-header-file");
   const btnRemoveInpageHeader = document.getElementById("btn-remove-inpage-header");
@@ -11217,6 +11362,22 @@ function deleteBottomFullPhoto(id) {
   }
 }
 window.deleteBottomFullPhoto = deleteBottomFullPhoto;
+
+function renderPage1CoverBannerPreview() {
+  const wrapper = document.getElementById("wrapper-mcq-page1-banner-preview");
+  const img = document.getElementById("img-mcq-page1-banner-preview");
+  const btnRemove = document.getElementById("btn-remove-mcq-page1-banner");
+  const bannerUrl = (appState.mcq && appState.mcq.page1CoverBanner) || "";
+
+  if (bannerUrl) {
+    if (img) img.src = bannerUrl;
+    if (wrapper) wrapper.classList.remove("hidden");
+    if (btnRemove) btnRemove.classList.remove("hidden");
+  } else {
+    if (wrapper) wrapper.classList.add("hidden");
+    if (btnRemove) btnRemove.classList.add("hidden");
+  }
+}
 
 function renderInPageBannersPreview() {
   const headerPreviewWrapper = document.getElementById("wrapper-inpage-header-preview");

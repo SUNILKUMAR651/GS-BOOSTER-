@@ -14,7 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;500;600;700;800&family=Hind:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Mukta:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Noto+Serif+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   
   <!-- Custom Core & Print Stylesheet -->
-  <link rel="stylesheet" href="styles.css?v=20261216">
+  <link rel="stylesheet" href="styles.css?v=20261217">
 
   <!-- Dynamic Studio Print Style (Injects precise @page dimensions per active Studio mode) -->
   <style id="dynamic-slide-page-style">
@@ -1306,6 +1306,41 @@
                   <!-- Populated by JS -->
                 </div>
               </div>
+            </div>
+
+            <!-- SECTION A2: PAGE-1 TOP COVER BANNER ABOVE QUESTIONS (SAME PAGE 1) -->
+            <div class="border border-indigo-200 bg-indigo-50/40 rounded-xl p-3.5 space-y-3">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                  <span>🖼️ Page-1 Cover Banner (With Q1 Below)</span>
+                </label>
+                <span class="text-[10px] font-bold bg-indigo-600 text-white px-2 py-0.5 rounded shadow-sm">Page 1 Top</span>
+              </div>
+              <p class="text-[11px] text-slate-600 leading-snug">
+                Show a coaching/series cover banner at the top of <strong>Page 1 only</strong>, with MCQ questions starting right below it on the same Page 1 (Page 2+ stays full height).
+              </p>
+
+              <div class="flex items-center gap-2">
+                <input type="file" id="input-mcq-page1-banner-file" accept="image/*" class="w-full text-xs p-1 border border-indigo-300 rounded bg-white cursor-pointer file:mr-2 file:py-0.5 file:px-2 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-700">
+                <button type="button" id="btn-remove-mcq-page1-banner" class="text-xs text-rose-600 hover:text-rose-700 font-semibold px-2 py-1 rounded border border-rose-200 bg-white hidden cursor-pointer">Remove</button>
+              </div>
+
+              <div id="wrapper-mcq-page1-banner-preview" class="hidden p-1.5 bg-white rounded border border-indigo-200 text-center">
+                <img id="img-mcq-page1-banner-preview" src="" class="max-h-24 mx-auto object-contain rounded" alt="Page 1 Cover Banner Preview">
+              </div>
+
+              <div>
+                <div class="flex justify-between items-center mb-1">
+                  <label class="text-xs font-semibold text-slate-700">Page-1 Banner Max Height</label>
+                  <span id="val-mcq-page1-banner-height" class="text-xs font-mono font-bold text-indigo-700 bg-indigo-100 px-1.5 py-0.5 rounded">82mm</span>
+                </div>
+                <input type="range" id="input-mcq-page1-banner-height" min="40" max="135" step="2" value="82" class="w-full h-1.5 bg-indigo-200 rounded-lg appearance-none cursor-pointer">
+              </div>
+
+              <label class="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
+                <input type="checkbox" id="check-mcq-page1-banner-hide-header" checked class="w-3.5 h-3.5 text-indigo-600 rounded border-slate-300">
+                <span>Use Banner as Page-1 Header (hide standard SET title bar on Page 1)</span>
+              </label>
             </div>
 
             <!-- SECTION B: IN-PAGE PROMO STRIP BANNERS (IMAGE 1 STYLE) -->
@@ -2758,9 +2793,9 @@
   <div id="toast-container" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
   <!-- Science 1000 One-Liners Dataset -->
-  <script src="science_1000_data.js?v=20261216"></script>
+  <script src="science_1000_data.js?v=20261217"></script>
   <!-- Application Logic -->
-  <script src="app.js?v=20261216"></script>
+  <script src="app.js?v=20261217"></script>
 
   <!-- Digital Board Fullscreen Presentation Modal -->
   <div id="slide-presentation-modal" class="slide-presentation-overlay hidden no-print">
