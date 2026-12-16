@@ -2118,6 +2118,564 @@ function extractMcqFromDocxHtml(html, existingImagesMap = null) {
   return { text, inlineImages, imageCount: extractedCount };
 }
 
+function uint8ToBase64(bytes) {
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const slice = bytes.subarray(i, Math.min(i + chunkSize, bytes.length));
+    binary += String.fromCharCode.apply(null, slice);
+  }
+  return btoa(binary);
+}
+
+function detectMimeFromDocxPath(pathStr) {
+  const lower = String(pathStr || "").toLowerCase();
+  if (lower.endsWith(".png")) return "image/png";
+  if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+  if (lower.endsWith(".gif")) return "image/gif";
+  if (lower.endsWith(".webp")) return "image/webp";
+  if (lower.endsWith(".svg")) return "image/svg+xml";
+  if (lower.endsWith(".bmp")) return "image/bmp";
+  if (lower.endsWith(".emf")) return "image/x-emf";
+  if (lower.endsWith(".wmf")) return "image/x-wmf";
+  return "";
+}
+
+function extractEmbeddedRasterFromMetafile(bytes) {
+  if (!bytes || bytes.length < 32) return null;
+  // Scan for embedded PNG stream (89 50 4E 47 0D 0A 1A 0A ... IEND AE 42 60 82)
+  for (let i = 0; i <= bytes.length - 16; i++) {
+    if (
+      bytes[i] === 0x89 && bytes[i + 1] === 0x50 && bytes[i + 2] === 0x4E && bytes[i + 3] === 0x47 &&
+      bytes[i + 4] === 0x0D && bytes[i + 5] === 0x0A && bytes[i + 6] === 0x1A && bytes[i + 7] === 0x0A
+    ) {
+      for (let j = i + 8; j <= bytes.length - 8; j++) {
+        if (
+          bytes[j] === 0x49 && bytes[j + 1] === 0x45 && bytes[j + 2] === 0x4E && bytes[j + 3] === 0x44 &&
+          bytes[j + 4] === 0xAE && bytes[j + 5] === 0x42 && bytes[j + 6] === 0x60 && bytes[j + 7] === 0x82
+        ) {
+          return { mime: "image/png", bytes: bytes.subarray(i, j + 8) };
+        }
+      }
+    }
+  }
+  // Scan for embedded JPEG stream (FF D8 FF ... FF D9)
+  for (let i = 0; i <= bytes.length - 16; i++) {
+    if (bytes[i] === 0xFF && bytes[i + 1] === 0xD8 && bytes[i + 2] === 0xFF) {
+      for (let j = bytes.length - 2; j > i + 64; j--) {
+        if (bytes[j] === 0xFF && bytes[j + 1] === 0xD9) {
+          return { mime: "image/jpeg", bytes: bytes.subarray(i, j + 2) };
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function readZipCentralDirectoryEntries(arrayBuffer) {
+  const bytes = new Uint8Array(arrayBuffer);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const decoder = typeof TextDecoder !== "undefined" ? new TextDecoder("utf-8") : null;
+
+  // Locate End of Central Directory (PK\x05\x06) scanning backwards
+  let eocdOffset = -1;
+  const minStart = Math.max(0, bytes.length - 65557);
+  for (let i = bytes.length - 22; i >= minStart; i--) {
+    if (bytes[i] === 0x50 && bytes[i + 1] === 0x4B && bytes[i + 2] === 0x05 && bytes[i + 3] === 0x06) {
+      eocdOffset = i;
+      break;
+    }
+  }
+  if (eocdOffset === -1) return null;
+
+  const totalEntries = view.getUint16(eocdOffset + 10, true);
+  const cdOffset = view.getUint32(eocdOffset + 16, true);
+  if (cdOffset >= bytes.length) return null;
+
+  const entries = {};
+  let pos = cdOffset;
+  for (let idx = 0; idx < totalEntries && pos + 46 <= bytes.length; idx++) {
+    if (view.getUint32(pos, true) !== 0x02014B50) break;
+    const compressionMethod = view.getUint16(pos + 10, true);
+    const compressedSize = view.getUint32(pos + 20, true);
+    const nameLen = view.getUint16(pos + 28, true);
+    const extraLen = view.getUint16(pos + 30, true);
+    const commentLen = view.getUint16(pos + 32, true);
+    const localHeaderOffset = view.getUint32(pos + 42, true);
+
+    const nameBytes = bytes.subarray(pos + 46, pos + 46 + nameLen);
+    const fileName = decoder
+      ? decoder.decode(nameBytes)
+      : String.fromCharCode.apply(null, nameBytes);
+
+    if (localHeaderOffset + 30 <= bytes.length && view.getUint32(localHeaderOffset, true) === 0x04034B50) {
+      const lhNameLen = view.getUint16(localHeaderOffset + 26, true);
+      const lhExtraLen = view.getUint16(localHeaderOffset + 28, true);
+      const dataStart = localHeaderOffset + 30 + lhNameLen + lhExtraLen;
+      const dataEnd = Math.min(bytes.length, dataStart + compressedSize);
+      entries[fileName] = {
+        compressionMethod,
+        compressedBytes: bytes.subarray(dataStart, dataEnd)
+      };
+    }
+    pos += 46 + nameLen + extraLen + commentLen;
+  }
+
+  return entries;
+}
+
+async function decompressZipEntryBytes(entry) {
+  if (!entry) return null;
+  if (entry.compressionMethod === 0) return entry.compressedBytes;
+  if (entry.compressionMethod === 8 && typeof DecompressionStream !== "undefined") {
+    const stream = new Blob([entry.compressedBytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    const buf = await new Response(stream).arrayBuffer();
+    return new Uint8Array(buf);
+  }
+  return null;
+}
+
+function getXmlLocalName(node) {
+  if (!node) return "";
+  if (node.localName) return String(node.localName);
+  const raw = String(node.nodeName || node.tagName || "");
+  const colon = raw.indexOf(":");
+  return colon !== -1 ? raw.slice(colon + 1) : raw;
+}
+
+function getXmlAttr(node, localName) {
+  if (!node || !node.attributes) return "";
+  for (let i = 0; i < node.attributes.length; i++) {
+    const attr = node.attributes[i];
+    if (attr.localName === localName || attr.name === localName || attr.name.endsWith(":" + localName)) {
+      return attr.value || "";
+    }
+  }
+  return "";
+}
+
+function getDirectXmlChildrenByLocalName(node, localName) {
+  const out = [];
+  if (!node || !node.childNodes) return out;
+  for (let i = 0; i < node.childNodes.length; i++) {
+    const ch = node.childNodes[i];
+    if (ch.nodeType === 1 && getXmlLocalName(ch) === localName) {
+      out.push(ch);
+    }
+  }
+  return out;
+}
+
+function findFirstDescendantByLocalName(node, localName) {
+  if (!node || !node.childNodes) return null;
+  for (let i = 0; i < node.childNodes.length; i++) {
+    const ch = node.childNodes[i];
+    if (ch.nodeType !== 1) continue;
+    if (getXmlLocalName(ch) === localName) return ch;
+    const found = findFirstDescendantByLocalName(ch, localName);
+    if (found) return found;
+  }
+  return null;
+}
+
+function parseDocxNumberingFormats(numberingXmlStr) {
+  const result = { abstractFmts: {}, numToAbstract: {} };
+  if (!numberingXmlStr || typeof DOMParser === "undefined") return result;
+  const doc = new DOMParser().parseFromString(numberingXmlStr, "application/xml");
+  const root = doc.documentElement;
+  if (!root) return result;
+
+  getDirectXmlChildrenByLocalName(root, "abstractNum").forEach((absEl) => {
+    const absId = getXmlAttr(absEl, "abstractNumId");
+    if (!absId) return;
+    const lvls = {};
+    getDirectXmlChildrenByLocalName(absEl, "lvl").forEach((lvlEl) => {
+      const ilvl = getXmlAttr(lvlEl, "ilvl") || "0";
+      const fmtEl = findFirstDescendantByLocalName(lvlEl, "numFmt");
+      const startEl = findFirstDescendantByLocalName(lvlEl, "start");
+      lvls[ilvl] = {
+        fmt: fmtEl ? getXmlAttr(fmtEl, "val") : "decimal",
+        start: startEl ? (parseInt(getXmlAttr(startEl, "val"), 10) || 1) : 1
+      };
+    });
+    result.abstractFmts[absId] = lvls;
+  });
+
+  getDirectXmlChildrenByLocalName(root, "num").forEach((numEl) => {
+    const numId = getXmlAttr(numEl, "numId");
+    const absRef = findFirstDescendantByLocalName(numEl, "abstractNumId");
+    if (numId && absRef) {
+      result.numToAbstract[numId] = getXmlAttr(absRef, "val");
+    }
+  });
+  return result;
+}
+
+function formatNumberingPrefixByFmt(zeroIdx, startVal, fmt) {
+  const n = (startVal || 1) + zeroIdx;
+  if (fmt === "upperLetter") return String.fromCharCode(65 + ((n - 1) % 26)) + ".";
+  if (fmt === "lowerLetter") return String.fromCharCode(97 + ((n - 1) % 26)) + ".";
+  if (fmt === "upperRoman" || fmt === "lowerRoman") {
+    const romans = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+    const r = romans[n - 1] || String(n);
+    return (fmt === "lowerRoman" ? r.toLowerCase() : r) + ".";
+  }
+  if (fmt === "bullet" || fmt === "none") return "";
+  return String(n) + ".";
+}
+
+function normalizeDocxRelTarget(target) {
+  let clean = String(target || "").replace(/\\/g, "/").replace(/^\/+/, "").replace(/^\.\//, "");
+  try {
+    clean = decodeURIComponent(clean);
+  } catch (_) {}
+  if (clean.startsWith("word/")) return clean;
+  if (clean.startsWith("../")) clean = clean.slice(3);
+  if (!clean.startsWith("word/")) clean = "word/" + clean;
+  return clean;
+}
+
+/**
+ * Extracts clean MCQ text + ALL inline, floating/anchored (wp:anchor), VML (w:pict), and textbox
+ * images directly from a DOCX ArrayBuffer via PKZIP + OOXML XML parsing.
+ */
+async function extractMcqFromDocxArrayBuffer(arrayBuffer) {
+  if (!arrayBuffer || arrayBuffer.byteLength < 30) return null;
+  const sig = new Uint8Array(arrayBuffer, 0, 4);
+  if (sig[0] !== 0x50 || sig[1] !== 0x4B || sig[2] !== 0x03 || sig[3] !== 0x04) {
+    return null; // Not a PKZIP .docx
+  }
+  if (typeof DOMParser === "undefined") return null;
+
+  const entries = readZipCentralDirectoryEntries(arrayBuffer);
+  if (!entries) return null;
+  const entriesLower = {};
+  Object.keys(entries).forEach((k) => { entriesLower[k.toLowerCase()] = entries[k]; });
+  const getZipEntry = (p) => entries[p] || entriesLower[String(p || "").toLowerCase()] || null;
+  const docEntry = getZipEntry("word/document.xml");
+  if (!docEntry) return null;
+
+  const decoder = new TextDecoder("utf-8");
+  const docBytes = await decompressZipEntryBytes(docEntry);
+  if (!docBytes) return null;
+  const docXmlStr = decoder.decode(docBytes);
+
+  let relsXmlStr = "";
+  const relsEntry = getZipEntry("word/_rels/document.xml.rels");
+  if (relsEntry) {
+    const relsBytes = await decompressZipEntryBytes(relsEntry);
+    if (relsBytes) relsXmlStr = decoder.decode(relsBytes);
+  }
+
+  let numberingXmlStr = "";
+  const numberingEntry = getZipEntry("word/numbering.xml");
+  if (numberingEntry) {
+    const numBytes = await decompressZipEntryBytes(numberingEntry);
+    if (numBytes) numberingXmlStr = decoder.decode(numBytes);
+  }
+
+  // Build rId -> normalized ZIP media path map
+  const relMap = {};
+  if (relsXmlStr) {
+    const relDoc = new DOMParser().parseFromString(relsXmlStr, "application/xml");
+    const relRoot = relDoc.documentElement;
+    if (relRoot) {
+      getDirectXmlChildrenByLocalName(relRoot, "Relationship").forEach((rel) => {
+        const id = getXmlAttr(rel, "Id");
+        const target = getXmlAttr(rel, "Target");
+        if (id && target) {
+          relMap[id] = normalizeDocxRelTarget(target);
+        }
+      });
+    }
+  }
+
+  const numberingInfo = parseDocxNumberingFormats(numberingXmlStr);
+  const numCounters = {};
+
+  const inlineImages = {};
+  const pathToDocId = {};
+  let nextDocImgIdx = 1;
+  let unsupportedMetafileCount = 0;
+
+  async function resolveImageIdByRelId(rId) {
+    if (!rId) return "";
+    const mediaPath = relMap[rId];
+    const mediaEntry = getZipEntry(mediaPath);
+    if (!mediaPath || !mediaEntry) return "";
+    const normKey = mediaPath.toLowerCase();
+    if (pathToDocId[normKey]) return pathToDocId[normKey];
+
+    const mime = detectMimeFromDocxPath(mediaPath);
+    if (!mime) return "";
+    const rawBytes = await decompressZipEntryBytes(mediaEntry);
+    if (!rawBytes || rawBytes.length === 0) return "";
+
+    let finalMime = mime;
+    let finalBytes = rawBytes;
+    if (mime === "image/x-emf" || mime === "image/x-wmf") {
+      const recovered = extractEmbeddedRasterFromMetafile(rawBytes);
+      if (recovered) {
+        finalMime = recovered.mime;
+        finalBytes = recovered.bytes;
+      } else {
+        unsupportedMetafileCount++;
+        return "";
+      }
+    }
+
+    const docId = `doc_${nextDocImgIdx++}`;
+    inlineImages[docId] = {
+      src: `data:${finalMime};base64,${uint8ToBase64(finalBytes)}`,
+      width: 0,
+      height: 0
+    };
+    pathToDocId[normKey] = docId;
+    return docId;
+  }
+
+  const xmlDoc = new DOMParser().parseFromString(docXmlStr, "application/xml");
+  const bodyEl = findFirstDescendantByLocalName(xmlDoc.documentElement, "body");
+  if (!bodyEl) return null;
+
+  async function extractImagesFromNodeTree(node, segList, isFloating) {
+    if (!node || node.nodeType !== 1) return;
+    const ln = getXmlLocalName(node);
+
+    if (ln === "AlternateContent") {
+      const choiceEl = getDirectXmlChildrenByLocalName(node, "Choice")[0];
+      const fallbackEl = getDirectXmlChildrenByLocalName(node, "Fallback")[0];
+      const beforeLen = segList.length;
+      if (choiceEl) await extractImagesFromNodeTree(choiceEl, segList, isFloating);
+      if (segList.length === beforeLen && fallbackEl) {
+        await extractImagesFromNodeTree(fallbackEl, segList, isFloating);
+      }
+      return;
+    }
+
+    if (ln === "anchor") isFloating = true;
+    if (ln === "inline") isFloating = false;
+
+    if (ln === "blip") {
+      const rId = getXmlAttr(node, "embed") || getXmlAttr(node, "link");
+      const docId = await resolveImageIdByRelId(rId);
+      if (docId) {
+        segList.push({ type: "img", id: docId, isFloating });
+        return;
+      }
+    } else if (ln === "imagedata" || ln === "fill") {
+      const rId = getXmlAttr(node, "id") || getXmlAttr(node, "relid");
+      const docId = await resolveImageIdByRelId(rId);
+      if (docId) {
+        segList.push({ type: "img", id: docId, isFloating: true });
+        return;
+      }
+    } else if (ln === "txbxContent") {
+      const tbxText = await processContainerBlocks(node);
+      if (tbxText) segList.push({ type: "text", val: "\n" + tbxText + "\n" });
+      return;
+    }
+
+    for (let i = 0; i < (node.childNodes ? node.childNodes.length : 0); i++) {
+      await extractImagesFromNodeTree(node.childNodes[i], segList, isFloating);
+    }
+  }
+
+  async function walkParagraphChildren(node, segList, rVertAlign = "") {
+    if (!node || node.nodeType !== 1) return;
+    const ln = getXmlLocalName(node);
+
+    if (ln === "pPr" || ln === "rPr") return;
+
+    if (ln === "AlternateContent") {
+      const choiceEl = getDirectXmlChildrenByLocalName(node, "Choice")[0];
+      const fallbackEl = getDirectXmlChildrenByLocalName(node, "Fallback")[0];
+      const tempSegs = [];
+      if (choiceEl) await walkParagraphChildren(choiceEl, tempSegs, rVertAlign);
+      const hasContent = tempSegs.some(s => s.type === "img" || (s.val && s.val.trim()));
+      if (hasContent) {
+        tempSegs.forEach(s => segList.push(s));
+      } else if (fallbackEl) {
+        await walkParagraphChildren(fallbackEl, segList, rVertAlign);
+      }
+      return;
+    }
+
+    if (ln === "drawing") {
+      await extractImagesFromNodeTree(node, segList, false);
+      return;
+    }
+    if (ln === "pict") {
+      await extractImagesFromNodeTree(node, segList, true);
+      return;
+    }
+
+    if (ln === "r") {
+      let nextVert = "";
+      const rPr = getDirectXmlChildrenByLocalName(node, "rPr")[0];
+      if (rPr) {
+        const va = findFirstDescendantByLocalName(rPr, "vertAlign");
+        if (va) nextVert = getXmlAttr(va, "val");
+      }
+      for (let i = 0; i < node.childNodes.length; i++) {
+        await walkParagraphChildren(node.childNodes[i], segList, nextVert);
+      }
+      return;
+    }
+
+    if (ln === "t" || ln === "delText") {
+      const txt = node.textContent || "";
+      if (txt) {
+        if ((rVertAlign === "superscript" || rVertAlign === "subscript") && txt.trim().length > 0 && txt.trim().length <= 12) {
+          const tag = rVertAlign === "superscript" ? "sup" : "sub";
+          segList.push({ type: "text", val: `<${tag}>${txt}</${tag}>` });
+        } else {
+          segList.push({ type: "text", val: txt });
+        }
+      }
+      return;
+    }
+
+    if (ln === "tab") {
+      segList.push({ type: "text", val: "   " });
+      return;
+    }
+
+    if (ln === "br" || ln === "cr") {
+      segList.push({ type: "text", val: "\n" });
+      return;
+    }
+
+    for (let i = 0; i < (node.childNodes ? node.childNodes.length : 0); i++) {
+      await walkParagraphChildren(node.childNodes[i], segList, rVertAlign);
+    }
+  }
+
+  async function extractParagraphText(pNode) {
+    const segs = [];
+    for (let i = 0; i < (pNode.childNodes ? pNode.childNodes.length : 0); i++) {
+      await walkParagraphChildren(pNode.childNodes[i], segs, "");
+    }
+
+    // Reorder leading floating/anchored images AFTER this paragraph's text so Word anchor icons (⚓) on Q1 stay inside Q1!
+    const leadingFloatingImgs = [];
+    let bodyStartIdx = 0;
+    while (bodyStartIdx < segs.length) {
+      const s = segs[bodyStartIdx];
+      if (s.type === "img" && s.isFloating) {
+        leadingFloatingImgs.push(s.id);
+        bodyStartIdx++;
+      } else if (s.type === "text" && !s.val.trim()) {
+        bodyStartIdx++;
+      } else {
+        break;
+      }
+    }
+
+    const parts = [];
+    let hasSeenNonEmptyText = false;
+    for (let i = bodyStartIdx; i < segs.length; i++) {
+      const s = segs[i];
+      if (s.type === "img") {
+        const curText = parts.join("").trimEnd();
+        const lastNl = curText.lastIndexOf("\n");
+        const curLine = (lastNl === -1 ? curText : curText.slice(lastNl + 1)).trim();
+        const tok = `[[MCQ_IMG:${s.id}]]`;
+        if (!curLine || /^(?:\([A-Ea-e1-5]\)|[A-Ea-e1-5][\.\)]|\[\[MCQ_IMG:[^\]]+\]\])$/i.test(curLine)) {
+          parts.push((curLine ? " " : "") + tok);
+        } else {
+          parts.push("\n" + tok + "\n");
+        }
+      } else if (s.val) {
+        if (s.val.trim()) hasSeenNonEmptyText = true;
+        parts.push(s.val);
+      }
+    }
+
+    if (!hasSeenNonEmptyText && leadingFloatingImgs.length > 0) {
+      return leadingFloatingImgs.map(id => `[[MCQ_IMG:${id}]]`).join("\n");
+    }
+
+    let pText = parts.join("").replace(/[ \t]+\n/g, "\n").trim();
+
+    // Prepend Word <w:numPr> list marker when author used automatic Word numbering
+    const pPr = getDirectXmlChildrenByLocalName(pNode, "pPr")[0];
+    const numPr = pPr ? getDirectXmlChildrenByLocalName(pPr, "numPr")[0] : null;
+    if (numPr && pText && !isPureMcqImageLine(pText)) {
+      const numIdEl = getDirectXmlChildrenByLocalName(numPr, "numId")[0];
+      const ilvlEl = getDirectXmlChildrenByLocalName(numPr, "ilvl")[0];
+      const numId = numIdEl ? getXmlAttr(numIdEl, "val") : "";
+      const ilvl = ilvlEl ? (getXmlAttr(ilvlEl, "val") || "0") : "0";
+      if (numId && numId !== "0") {
+        const key = `${numId}:${ilvl}`;
+        const zeroIdx = numCounters[key] || 0;
+        numCounters[key] = zeroIdx + 1;
+        const absId = numberingInfo.numToAbstract[numId];
+        const lvlMeta = (absId && numberingInfo.abstractFmts[absId] && numberingInfo.abstractFmts[absId][ilvl]) || { fmt: "decimal", start: 1 };
+        const alreadyPrefixed = /^\s*(?:Q\.?\s*\d+|\d+[\.\)\:\-]\s+|[A-Ea-e][\.\)]\s+|\([A-Ea-e1-5]\)\s*|[IVXivx]+[\.\)]\s+)/i.test(pText);
+        if (!alreadyPrefixed) {
+          const pfx = formatNumberingPrefixByFmt(zeroIdx, lvlMeta.start, lvlMeta.fmt);
+          if (pfx) pText = `${pfx} ${pText}`;
+        }
+      }
+    }
+
+    if (leadingFloatingImgs.length > 0) {
+      const trailingPics = leadingFloatingImgs.map(id => `[[MCQ_IMG:${id}]]`).join("\n");
+      pText = pText ? `${pText}\n${trailingPics}` : trailingPics;
+    }
+
+    return pText;
+  }
+
+  async function processContainerBlocks(containerEl) {
+    const outLines = [];
+    for (let i = 0; i < (containerEl.childNodes ? containerEl.childNodes.length : 0); i++) {
+      const child = containerEl.childNodes[i];
+      if (child.nodeType !== 1) continue;
+      const ln = getXmlLocalName(child);
+
+      if (ln === "p") {
+        const line = await extractParagraphText(child);
+        if (line) outLines.push(line);
+      } else if (ln === "tbl") {
+        const rows = getDirectXmlChildrenByLocalName(child, "tr");
+        for (let r = 0; r < rows.length; r++) {
+          const cells = getDirectXmlChildrenByLocalName(rows[r], "tc");
+          const cellTexts = [];
+          for (let c = 0; c < cells.length; c++) {
+            const ct = await processContainerBlocks(cells[c]);
+            if (ct) cellTexts.push(ct);
+          }
+          if (cellTexts.length > 0) {
+            const hasMultiLineCell = cellTexts.some(t => t.includes("\n") || hasMcqInlineImageToken(t));
+            outLines.push(hasMultiLineCell ? cellTexts.join("\n") : cellTexts.join("   "));
+          }
+        }
+      } else if (ln === "sdt") {
+        const sdtContent = getDirectXmlChildrenByLocalName(child, "sdtContent")[0];
+        if (sdtContent) {
+          const sub = await processContainerBlocks(sdtContent);
+          if (sub) outLines.push(sub);
+        }
+      }
+    }
+    return outLines.join("\n");
+  }
+
+  const finalText = (await processContainerBlocks(bodyEl))
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+  return {
+    text: finalText,
+    inlineImages,
+    imageCount: Object.keys(inlineImages).length,
+    unsupportedMetafileCount
+  };
+}
+
 // ==========================================
 // 1-CLICK MCQ LANGUAGE TRANSLATOR ENGINE
 // ==========================================
@@ -9282,15 +9840,32 @@ function setupEventListeners() {
 
       const fileName = file.name.toLowerCase();
       if (fileName.endsWith(".docx") || fileName.endsWith(".doc")) {
-        if (typeof mammoth !== "undefined") {
-          const reader = new FileReader();
-          reader.onload = async (loadEvt) => {
-            const arrayBuffer = loadEvt.target.result;
-            try {
-              let extractedText = "";
-              let extractedImages = {};
-              let extractedImageCount = 0;
+        const reader = new FileReader();
+        reader.onload = async (loadEvt) => {
+          const arrayBuffer = loadEvt.target.result;
+          try {
+            let extractedText = "";
+            let extractedImages = {};
+            let extractedImageCount = 0;
+            let unsupportedMetafiles = 0;
 
+            // 1. Primary Direct OOXML ZIP Extractor (extracts inline wp:inline, floating wp:anchor, VML w:pict & textbox images!)
+            if (typeof extractMcqFromDocxArrayBuffer === "function") {
+              try {
+                const ooxmlRes = await extractMcqFromDocxArrayBuffer(arrayBuffer);
+                if (ooxmlRes && (ooxmlRes.text.trim() || ooxmlRes.imageCount > 0)) {
+                  extractedText = ooxmlRes.text || "";
+                  extractedImages = ooxmlRes.inlineImages || {};
+                  extractedImageCount = ooxmlRes.imageCount || 0;
+                  unsupportedMetafiles = ooxmlRes.unsupportedMetafileCount || 0;
+                }
+              } catch (ooxmlErr) {
+                console.warn("Direct OOXML DOCX parser fallback to Mammoth:", ooxmlErr);
+              }
+            }
+
+            // 2. Fallback to Mammoth HTML + RawText (handles legacy/edge cases)
+            if ((!extractedText.trim() && extractedImageCount === 0) && typeof mammoth !== "undefined") {
               if (typeof mammoth.convertToHtml === "function") {
                 const convertOpts = (mammoth.images && typeof mammoth.images.imgElement === "function")
                   ? {
@@ -9307,37 +9882,39 @@ function setupEventListeners() {
                 extractedImages = parsed.inlineImages || {};
                 extractedImageCount = parsed.imageCount || 0;
               }
-
               if (!extractedText.trim() && typeof mammoth.extractRawText === "function") {
                 const rawRes = await mammoth.extractRawText({ arrayBuffer });
                 extractedText = rawRes.value || "";
               }
+            }
 
-              if (!extractedText.trim() && extractedImageCount === 0) {
-                showToast(`Word file "${file.name}" contained no readable text or images.`, "error");
-                return;
-              }
+            if (!extractedText.trim() && extractedImageCount === 0) {
+              showToast(`Word file "${file.name}" contained no readable text or images.`, "error");
+              return;
+            }
 
-              await preloadMcqImageDimensions(extractedImages);
-              if (!appState.mcq) appState.mcq = {};
-              appState.mcq.inlineImages = extractedImages;
-              appState.mcq.rawMcqContent = extractedText;
-              setValue("textarea-mcq-content", extractedText);
-              renderAttachedImagesList();
-              renderDocument();
+            await preloadMcqImageDimensions(extractedImages);
+            if (!appState.mcq) appState.mcq = {};
+            appState.mcq.inlineImages = extractedImages;
+            appState.mcq.rawMcqContent = extractedText;
+            setValue("textarea-mcq-content", extractedText);
+            renderAttachedImagesList();
+            renderDocument();
+
+            if (unsupportedMetafiles > 0 && extractedImageCount === 0) {
+              showToast(`⚠️ ${unsupportedMetafiles} WMF/EMF vector pic(s) in "${file.name}" cannot render in browsers — save pics as PNG/JPG in Word!`, "info");
+            } else {
               const imgNote = extractedImageCount > 0 ? ` & ${extractedImageCount} pic(s)` : "";
               showToast(`📄 Extracted questions${imgNote} from "${file.name}"!`, "success");
-            } catch (err) {
-              console.error("Mammoth error:", err);
-              showToast("Error extracting Word document: " + err.message, "error");
-            } finally {
-              inputMcqUpload.value = "";
             }
-          };
-          reader.readAsArrayBuffer(file);
-        } else {
-          showToast("Word parsing library loading. Please retry.", "error");
-        }
+          } catch (err) {
+            console.error("DOCX extract error:", err);
+            showToast("Error extracting Word document: " + err.message, "error");
+          } finally {
+            inputMcqUpload.value = "";
+          }
+        };
+        reader.readAsArrayBuffer(file);
       } else {
         const reader = new FileReader();
         reader.onload = (loadEvt) => {
