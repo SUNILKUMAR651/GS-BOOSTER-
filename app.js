@@ -9147,20 +9147,25 @@ function showToast(message, type = "info") {
   const colors = {
     success: "bg-emerald-800 text-white border-emerald-700",
     error: "bg-rose-800 text-white border-rose-700",
+    warning: "bg-amber-700 text-white border-amber-600",
     info: "bg-slate-900 text-white border-slate-700"
   };
 
   const icons = {
     success: "✓",
     error: "✕",
+    warning: "⚠",
     info: "ℹ"
   };
 
   toast.className = `flex items-center gap-2.5 px-4 py-2.5 rounded-lg shadow-lg text-sm border ${colors[type] || colors.info} transform transition-all duration-300 translate-y-2 opacity-0 select-none`;
-  toast.innerHTML = `
-    <span class="font-bold text-xs bg-white/20 px-1.5 py-0.5 rounded">${icons[type] || "•"}</span>
-    <span>${message}</span>
-  `;
+  const iconSpan = document.createElement("span");
+  iconSpan.className = "font-bold text-xs bg-white/20 px-1.5 py-0.5 rounded";
+  iconSpan.textContent = icons[type] || "•";
+  const msgSpan = document.createElement("span");
+  msgSpan.textContent = String(message ?? "");
+  toast.appendChild(iconSpan);
+  toast.appendChild(msgSpan);
 
   container.appendChild(toast);
 
@@ -11946,10 +11951,74 @@ function setupSlideEventListeners() {
 }
 
 // ==========================================================================
-// GOOGLE GEMINI AI ASSISTANT MODULE (Generation, Proofreading & Fact-Check)
+// AI ASSISTANT MODULE (FreeLLMAPI OpenAI/Anthropic-Compatible + Google Gemini)
 // ==========================================================================
 
 const GEMINI_STORAGE_KEY = "GEMINI_API_KEY";
+const FREELLMAPI_STORAGE_KEY = "FREELLMAPI_CONFIG";
+const FREEAI_STORAGE_KEY = "FREEAI_CONFIG";
+const AI_PROVIDER_STORAGE_KEY = "AI_PROVIDER_MODE";
+
+const DEFAULT_FREELLMAPI_BASE_URL = "http://127.0.0.1:31415/v1";
+const DEFAULT_FREEAI_BASE_URL = "https://www.freeai.com/api/v1";
+const DEFAULT_FREEAI_MODEL = "auto/coding:free";
+
+const VALID_AI_PROVIDERS = ["auto", "freellmapi", "freeai", "gemini"];
+
+const FREEAI_MODELS_DEFAULT = [
+  { id: "auto/coding:free", name: "Auto: best free for coding", group: "auto", available: true },
+  { id: "auto/chat:free", name: "Auto: fast", group: "auto", available: true },
+  { id: "auto/reasoning:free", name: "Auto: reasoning", group: "auto", available: true },
+  { id: "cheaperinference/nemotron-3.5-lightning-free", name: "nemotron-3.5-lightning-free", group: "models", available: true },
+  { id: "cheaperinference/glyph-cluster", name: "glyph-cluster", group: "models", available: true },
+  { id: "cheaperinference/beam-contributor", name: "beam-contributor", group: "models", available: true },
+  { id: "cheaperinference/flint-v1.1", name: "flint-v1.1", group: "models", available: true },
+  { id: "cheaperinference/toolcall", name: "toolcall", group: "models", available: true }
+];
+
+const FREELLMAPI_ENDPOINTS = {
+  chat: { label: "Chat", path: "/v1/chat/completions" },
+  responses: { label: "Responses", path: "/v1/responses" },
+  messages: { label: "Messages (Claude)", path: "/v1/messages" },
+  embeddings: { label: "Embeddings", path: "/v1/embeddings" }
+};
+
+const DEFAULT_FREELLMAPI_MODELS = [
+  { id: "auto", name: "Auto (router picks best available)", group: "router", available: true },
+  { id: "fusion", name: "Fusion (parallel panel + judge)", group: "router", available: true },
+  { id: "claude-opus-4-5", name: "Claude Opus 4.5 slot (auto-routed)", group: "claude", available: true },
+  { id: "claude-sonnet-4-5", name: "Claude Sonnet 4.5 slot (auto-routed)", group: "claude", available: true },
+  { id: "claude-haiku-4-5", name: "Claude Haiku 4.5 slot (auto-routed)", group: "claude", available: true },
+  { id: "qwen3.8-flash-next", name: "Qwen3.8 Flash Next", group: "models", available: true },
+  { id: "qwen3.8-27b", name: "Qwen3.8 27B", group: "models", available: true },
+  { id: "gemma-4-26b-a4b", name: "Gemma 4 26B A4B", group: "models", available: true },
+  { id: "gpt-oss-120b", name: "GPT Oss 120B", group: "models", available: true },
+  { id: "deepseek-v4.1-flash-1017", name: "DeepSeek V4.1 Flash 1017", group: "models", available: true },
+  { id: "llama-3.3-70b", name: "Llama 3.3 70B", group: "models", available: true },
+  { id: "mistral-small-3.2-24b", name: "Mistral Small 3.2 24B", group: "models", available: true },
+  { id: "qwen3.5-397b", name: "Qwen3.5 397B", group: "models", available: true }
+];
+
+let freeLlmServerConfig = { available: false, hasApiKey: false, baseUrl: "" };
+let freeLlmModelsCache = [...DEFAULT_FREELLMAPI_MODELS];
+let freeLlmModelsStats = { loaded: false, available: 0, total: 0 };
+
+let freeAiServerConfig = { available: false, hasApiKey: false, baseUrl: "", defaultModel: DEFAULT_FREEAI_MODEL };
+let freeAiModelsCache = [...FREEAI_MODELS_DEFAULT];
+let freeAiModelsStats = { loaded: false, available: FREEAI_MODELS_DEFAULT.length, total: FREEAI_MODELS_DEFAULT.length };
+
+function normalizeApiRootUrl(rawUrl) {
+  return String(rawUrl || DEFAULT_FREELLMAPI_BASE_URL)
+    .trim()
+    .replace(/\/+$/, "")
+    .replace(/\/v1$/i, "");
+}
+
+function normalizeFullBaseUrl(rawUrl, fallback) {
+  return String(rawUrl || fallback || "")
+    .trim()
+    .replace(/\/+$/, "");
+}
 
 function getGeminiApiKey() {
   try {
@@ -11966,24 +12035,1020 @@ function setGeminiApiKey(key) {
   updateAiStatusUI();
 }
 
+function getAiProviderMode() {
+  try {
+    const mode = localStorage.getItem(AI_PROVIDER_STORAGE_KEY) || "auto";
+    return VALID_AI_PROVIDERS.includes(mode) ? mode : "auto";
+  } catch (e) {
+    return "auto";
+  }
+}
+
+function setAiProviderMode(mode) {
+  const safeMode = VALID_AI_PROVIDERS.includes(mode) ? mode : "auto";
+  try {
+    localStorage.setItem(AI_PROVIDER_STORAGE_KEY, safeMode);
+  } catch (e) { }
+  populateQuickModelSelect();
+  updateAiStatusUI();
+  return safeMode;
+}
+
+function getFreeAiConfig() {
+  const defaults = {
+    baseUrl: DEFAULT_FREEAI_BASE_URL,
+    apiKey: "",
+    model: DEFAULT_FREEAI_MODEL,
+    customModel: ""
+  };
+  try {
+    const raw = localStorage.getItem(FREEAI_STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    return {
+      baseUrl: (parsed.baseUrl || defaults.baseUrl).trim(),
+      apiKey: (parsed.apiKey || "").trim(),
+      model: (parsed.model || defaults.model).trim(),
+      customModel: (parsed.customModel || "").trim()
+    };
+  } catch (e) {
+    return defaults;
+  }
+}
+
+function setFreeAiConfig(partial) {
+  const next = { ...getFreeAiConfig(), ...(partial || {}) };
+  next.baseUrl = (next.baseUrl || DEFAULT_FREEAI_BASE_URL).trim();
+  next.apiKey = (next.apiKey || "").trim();
+  next.model = (next.model || DEFAULT_FREEAI_MODEL).trim();
+  next.customModel = (next.customModel || "").trim();
+  try {
+    localStorage.setItem(FREEAI_STORAGE_KEY, JSON.stringify(next));
+  } catch (e) { }
+  populateFreeAiModelSelects();
+  updateAiStatusUI();
+  return next;
+}
+
+function getEffectiveFreeAiModel(cfg = getFreeAiConfig()) {
+  return (cfg.customModel || cfg.model || DEFAULT_FREEAI_MODEL).trim() || DEFAULT_FREEAI_MODEL;
+}
+
+function isFreeAiConfigured(cfg = getFreeAiConfig()) {
+  if (cfg.apiKey) return true;
+  if (freeAiServerConfig.available && freeAiServerConfig.hasApiKey) {
+    return normalizeFullBaseUrl(cfg.baseUrl, DEFAULT_FREEAI_BASE_URL) === normalizeFullBaseUrl(freeAiServerConfig.baseUrl, DEFAULT_FREEAI_BASE_URL);
+  }
+  return false;
+}
+
+function getFreeAiRequestTarget(subPath, cfg = getFreeAiConfig()) {
+  const cfgBase = normalizeFullBaseUrl(cfg.baseUrl, DEFAULT_FREEAI_BASE_URL);
+  const srvBase = normalizeFullBaseUrl(freeAiServerConfig.baseUrl, DEFAULT_FREEAI_BASE_URL);
+  const useProxy = Boolean(freeAiServerConfig.available && cfgBase === srvBase);
+  return {
+    url: useProxy ? `/api/freeai/v1${subPath}` : `${cfgBase}${subPath}`,
+    useProxy
+  };
+}
+
+function getFreeLlmConfig() {
+  const defaults = {
+    baseUrl: DEFAULT_FREELLMAPI_BASE_URL,
+    apiKey: "",
+    endpoint: "chat",
+    model: "auto",
+    customModel: "",
+    embeddingModel: "auto"
+  };
+  try {
+    const raw = localStorage.getItem(FREELLMAPI_STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    const endpoint = ["chat", "responses", "messages"].includes(parsed.endpoint) ? parsed.endpoint : "chat";
+    return {
+      baseUrl: (parsed.baseUrl || defaults.baseUrl).trim(),
+      apiKey: (parsed.apiKey || "").trim(),
+      endpoint,
+      model: (parsed.model || defaults.model).trim(),
+      customModel: (parsed.customModel || "").trim(),
+      embeddingModel: (parsed.embeddingModel || defaults.embeddingModel).trim()
+    };
+  } catch (e) {
+    return defaults;
+  }
+}
+
+function setFreeLlmConfig(partial) {
+  const next = { ...getFreeLlmConfig(), ...(partial || {}) };
+  next.baseUrl = (next.baseUrl || DEFAULT_FREELLMAPI_BASE_URL).trim();
+  next.apiKey = (next.apiKey || "").trim();
+  next.endpoint = ["chat", "responses", "messages"].includes(next.endpoint) ? next.endpoint : "chat";
+  next.model = (next.model || "auto").trim();
+  next.customModel = (next.customModel || "").trim();
+  next.embeddingModel = (next.embeddingModel || "auto").trim();
+  try {
+    localStorage.setItem(FREELLMAPI_STORAGE_KEY, JSON.stringify(next));
+  } catch (e) { }
+  updateAiStatusUI();
+  return next;
+}
+
+function getEffectiveFreeLlmModel(cfg = getFreeLlmConfig()) {
+  return (cfg.customModel || cfg.model || "auto").trim() || "auto";
+}
+
+function isFreeLlmConfigured(cfg = getFreeLlmConfig()) {
+  if (cfg.apiKey) return true;
+  if (freeLlmServerConfig.available && freeLlmServerConfig.hasApiKey) {
+    const cfgRoot = normalizeApiRootUrl(cfg.baseUrl);
+    const srvRoot = normalizeApiRootUrl(freeLlmServerConfig.baseUrl);
+    return cfgRoot === srvRoot;
+  }
+  return false;
+}
+
+function resolveActiveAiProvider() {
+  const mode = getAiProviderMode();
+  const hasFreeLlm = isFreeLlmConfigured();
+  const hasFreeAi = isFreeAiConfigured();
+  const hasGemini = Boolean(getGeminiApiKey());
+  if (mode === "freellmapi") return hasFreeLlm ? "freellmapi" : "builtin";
+  if (mode === "freeai") return hasFreeAi ? "freeai" : "builtin";
+  if (mode === "gemini") return hasGemini ? "gemini" : "builtin";
+  if (hasFreeLlm) return "freellmapi";
+  if (hasFreeAi) return "freeai";
+  if (hasGemini) return "gemini";
+  return "builtin";
+}
+
+function getFreeLlmRequestTarget(apiPath, cfg = getFreeLlmConfig()) {
+  const cfgRoot = normalizeApiRootUrl(cfg.baseUrl);
+  const srvRoot = normalizeApiRootUrl(freeLlmServerConfig.baseUrl || DEFAULT_FREELLMAPI_BASE_URL);
+  const useProxy = Boolean(freeLlmServerConfig.available && cfgRoot === srvRoot);
+  return {
+    url: useProxy ? `/api/freellmapi${apiPath}` : `${cfgRoot}${apiPath}`,
+    useProxy
+  };
+}
+
+function buildFreeLlmHeaders(apiPath, cfg = getFreeLlmConfig(), useProxy = false) {
+  const headers = { Accept: "application/json" };
+  const isMessages = apiPath === "/v1/messages";
+  if (apiPath !== "/v1/models") {
+    headers["Content-Type"] = "application/json";
+  }
+  if (isMessages) {
+    headers["anthropic-version"] = "2023-06-01";
+    if (cfg.apiKey) {
+      headers["x-api-key"] = cfg.apiKey;
+    } else if (!useProxy) {
+      throw new Error("NO_FREELLMAPI_KEY");
+    }
+  } else if (cfg.apiKey) {
+    headers["Authorization"] = `Bearer ${cfg.apiKey}`;
+  } else if (!useProxy) {
+    throw new Error("NO_FREELLMAPI_KEY");
+  }
+  return headers;
+}
+
+async function probeFreeLlmServerConfig() {
+  if (typeof window === "undefined" || !/^https?:$/i.test(window.location.protocol)) {
+    return freeLlmServerConfig;
+  }
+  try {
+    const resp = await fetch("/api/freellmapi/config", { cache: "no-store" });
+    if (!resp.ok) return freeLlmServerConfig;
+    const data = await resp.json();
+    if (data && data.available) {
+      freeLlmServerConfig = {
+        available: true,
+        hasApiKey: Boolean(data.hasApiKey),
+        baseUrl: data.baseUrl || DEFAULT_FREELLMAPI_BASE_URL
+      };
+    }
+  } catch (e) {
+    freeLlmServerConfig = { available: false, hasApiKey: false, baseUrl: "" };
+  }
+  updateAiStatusUI();
+  return freeLlmServerConfig;
+}
+
+async function probeFreeAiServerConfig() {
+  if (typeof window === "undefined" || !/^https?:$/i.test(window.location.protocol)) {
+    return freeAiServerConfig;
+  }
+  try {
+    const resp = await fetch("/api/freeai/config", { cache: "no-store" });
+    if (!resp.ok) return freeAiServerConfig;
+    const data = await resp.json();
+    if (data && data.available) {
+      freeAiServerConfig = {
+        available: true,
+        hasApiKey: Boolean(data.hasApiKey),
+        baseUrl: data.baseUrl || DEFAULT_FREEAI_BASE_URL,
+        defaultModel: data.defaultModel || DEFAULT_FREEAI_MODEL
+      };
+    }
+  } catch (e) {
+    freeAiServerConfig = { available: false, hasApiKey: false, baseUrl: "", defaultModel: DEFAULT_FREEAI_MODEL };
+  }
+  updateAiStatusUI();
+  return freeAiServerConfig;
+}
+
+function parseJsonSafe(rawText) {
+  try {
+    return JSON.parse(rawText);
+  } catch (e) {
+    return null;
+  }
+}
+
+function extractApiErrorMessage(data, fallbackText, statusCode) {
+  if (data) {
+    if (typeof data.error === "string" && data.error.trim()) return data.error.trim();
+    if (data.error && typeof data.error.message === "string" && data.error.message.trim()) return data.error.message.trim();
+    if (typeof data.message === "string" && data.message.trim()) return data.message.trim();
+  }
+  if (fallbackText && fallbackText.trim()) {
+    return fallbackText.trim().slice(0, 240);
+  }
+  return `HTTP ${statusCode || "Error"}`;
+}
+
+function wrapFreeLlmFetchError(err, target) {
+  if (err && err.message === "NO_FREELLMAPI_KEY") {
+    return new Error("FreeLLMAPI API Key missing. Enter it in AI Settings or configure .env and run server.js.");
+  }
+  if (err && err.name === "TypeError" && /fetch/i.test(err.message || "")) {
+    if (!target.useProxy) {
+      return new Error("Browser blocked direct request to FreeLLMAPI (CORS or server offline). Open via http://localhost:3000 (node server.js) so the local proxy handles requests.");
+    }
+    return new Error("Could not connect to FreeLLMAPI proxy. Make sure FreeLLMAPI is running on http://127.0.0.1:31415.");
+  }
+  return err;
+}
+
+async function fetchFreeLlmJson(apiPath, { method = "GET", body = null, cfg = getFreeLlmConfig() } = {}) {
+  const target = getFreeLlmRequestTarget(apiPath, cfg);
+  let headers;
+  try {
+    headers = buildFreeLlmHeaders(apiPath, cfg, target.useProxy);
+  } catch (err) {
+    throw wrapFreeLlmFetchError(err, target);
+  }
+
+  let resp;
+  try {
+    resp = await fetch(target.url, {
+      method,
+      headers,
+      body: body != null ? JSON.stringify(body) : undefined
+    });
+  } catch (err) {
+    throw wrapFreeLlmFetchError(err, target);
+  }
+
+  const rawText = await resp.text();
+  const data = parseJsonSafe(rawText);
+  if (!resp.ok) {
+    throw new Error(extractApiErrorMessage(data, rawText, resp.status));
+  }
+  if (!data) {
+    throw new Error(`Invalid JSON response from ${apiPath}`);
+  }
+  return data;
+}
+
+function formatModelBadgeLabel(endpoint, routedModel) {
+  const epMap = {
+    chat: "Chat",
+    responses: "Responses",
+    messages: "Messages",
+    embeddings: "Embeddings"
+  };
+  const epName = epMap[endpoint] || endpoint;
+  return `✨ FreeLLMAPI • ${epName}${routedModel ? ` • ${routedModel}` : ""}`;
+}
+
+/**
+ * FreeLLMAPI: OpenAI Chat Completions (/v1/chat/completions)
+ */
+async function callFreeLlmChat(promptText, systemInstruction = "", options = {}) {
+  const cfg = { ...getFreeLlmConfig(), ...(options.config || {}) };
+  const model = (options.model || getEffectiveFreeLlmModel(cfg)).trim() || "auto";
+  const messages = [];
+  if (systemInstruction) {
+    messages.push({ role: "system", content: systemInstruction });
+  }
+  messages.push({ role: "user", content: promptText });
+
+  const data = await fetchFreeLlmJson("/v1/chat/completions", {
+    method: "POST",
+    cfg,
+    body: {
+      model,
+      messages,
+      temperature: options.temperature ?? 0.7,
+      max_tokens: options.maxTokens ?? 4096
+    }
+  });
+
+  const choice = data.choices?.[0];
+  const rawContent = choice?.message?.content;
+  let text = "";
+  if (typeof rawContent === "string") {
+    text = rawContent;
+  } else if (Array.isArray(rawContent)) {
+    text = rawContent.map((part) => (typeof part === "string" ? part : part?.text || "")).join("");
+  }
+  if (!text.trim()) {
+    if (choice?.finish_reason === "length" && choice?.message?.reasoning) {
+      throw new Error("Model hit max_tokens while reasoning before writing output. Increase max tokens or try a faster model.");
+    }
+    throw new Error("Empty response from /v1/chat/completions");
+  }
+  return {
+    text: text.trim(),
+    endpoint: "chat",
+    model,
+    routedModel: data._routed_via?.model || data.model || model,
+    platform: data._routed_via?.platform || "",
+    raw: data
+  };
+}
+
+/**
+ * FreeAI: OpenAI-compatible Chat Completions (https://www.freeai.com/api/v1/chat/completions)
+ */
+async function fetchFreeAiJson(subPath, { method = "GET", body = null, cfg = getFreeAiConfig() } = {}) {
+  const target = getFreeAiRequestTarget(subPath, cfg);
+  const headers = { Accept: "application/json" };
+  if (method !== "GET") {
+    headers["Content-Type"] = "application/json";
+  }
+  if (cfg.apiKey) {
+    headers["Authorization"] = `Bearer ${cfg.apiKey}`;
+  } else if (!target.useProxy) {
+    throw new Error("FreeAI API Key missing. Enter it in AI Settings or configure .env and run server.js.");
+  }
+
+  let resp;
+  try {
+    resp = await fetch(target.url, {
+      method,
+      headers,
+      body: body != null ? JSON.stringify(body) : undefined
+    });
+  } catch (err) {
+    if (err && err.name === "TypeError" && /fetch/i.test(err.message || "")) {
+      if (!target.useProxy) {
+        throw new Error("Browser blocked direct request to FreeAI (CORS). Open via http://localhost:3000 (node server.js) to use the local proxy.");
+      }
+      throw new Error("Could not connect to FreeAI proxy.");
+    }
+    throw err;
+  }
+
+  const rawText = await resp.text();
+  const data = parseJsonSafe(rawText);
+  if (!resp.ok) {
+    throw new Error(extractApiErrorMessage(data, rawText, resp.status));
+  }
+  if (!data) {
+    throw new Error(`Invalid JSON response from FreeAI ${subPath}`);
+  }
+  return data;
+}
+
+async function callFreeAiChat(promptText, systemInstruction = "", options = {}) {
+  const cfg = { ...getFreeAiConfig(), ...(options.config || {}) };
+  const model = (options.model || getEffectiveFreeAiModel(cfg)).trim() || DEFAULT_FREEAI_MODEL;
+  const messages = [];
+  if (systemInstruction) {
+    messages.push({ role: "system", content: systemInstruction });
+  }
+  messages.push({ role: "user", content: promptText });
+
+  const data = await fetchFreeAiJson("/chat/completions", {
+    method: "POST",
+    cfg,
+    body: {
+      model,
+      messages,
+      temperature: options.temperature ?? 0.7,
+      max_tokens: options.maxTokens ?? 4096
+    }
+  });
+
+  const choice = data.choices?.[0];
+  const rawContent = choice?.message?.content;
+  let text = "";
+  if (typeof rawContent === "string") {
+    text = rawContent;
+  } else if (Array.isArray(rawContent)) {
+    text = rawContent.map((part) => (typeof part === "string" ? part : part?.text || "")).join("");
+  }
+  if (!text.trim()) {
+    if (choice?.finish_reason === "length" && choice?.message?.reasoning) {
+      throw new Error("FreeAI reasoning model hit max_tokens before producing output. Try increasing max tokens or switch to auto/chat:free.");
+    }
+    throw new Error("Empty response from FreeAI /chat/completions");
+  }
+  return {
+    text: text.trim(),
+    endpoint: "chat",
+    model,
+    routedModel: data.model || model,
+    raw: data
+  };
+}
+
+async function fetchFreeAiModels(cfg = getFreeAiConfig()) {
+  const data = await fetchFreeAiJson("/models", { method: "GET", cfg });
+  const list = Array.isArray(data.data) ? data.data : [];
+  const mapped = list.filter((m) => m && m.id).map((m) => ({
+    id: m.id,
+    name: m.name || m.id,
+    group: /^auto\//i.test(m.id) ? "auto" : "models",
+    available: true
+  }));
+
+  if (mapped.length > 0) {
+    freeAiModelsCache = mapped;
+    freeAiModelsStats = { loaded: true, available: mapped.length, total: list.length };
+  }
+  populateFreeAiModelSelects();
+  return freeAiModelsStats;
+}
+
+/**
+ * FreeLLMAPI: OpenAI Responses API (/v1/responses)
+ */
+async function callFreeLlmResponses(promptText, systemInstruction = "", options = {}) {
+  const cfg = { ...getFreeLlmConfig(), ...(options.config || {}) };
+  const model = (options.model || getEffectiveFreeLlmModel(cfg)).trim() || "auto";
+  const payload = {
+    model,
+    input: promptText,
+    max_output_tokens: options.maxTokens ?? 4096
+  };
+  if (systemInstruction) {
+    payload.instructions = systemInstruction;
+  }
+
+  const data = await fetchFreeLlmJson("/v1/responses", {
+    method: "POST",
+    cfg,
+    body: payload
+  });
+
+  let text = typeof data.output_text === "string" ? data.output_text : "";
+  if (!text.trim() && Array.isArray(data.output)) {
+    const parts = [];
+    data.output.forEach((item) => {
+      if (Array.isArray(item.content)) {
+        item.content.forEach((c) => {
+          if (typeof c?.text === "string") parts.push(c.text);
+        });
+      }
+    });
+    text = parts.join("\n");
+  }
+  if (!text.trim()) {
+    throw new Error("Empty response from /v1/responses");
+  }
+  return {
+    text: text.trim(),
+    endpoint: "responses",
+    model,
+    routedModel: data._routed_via?.model || data.model || model,
+    platform: data._routed_via?.platform || "",
+    raw: data
+  };
+}
+
+/**
+ * FreeLLMAPI: Anthropic-compatible Messages API (/v1/messages)
+ */
+async function callFreeLlmMessages(promptText, systemInstruction = "", options = {}) {
+  const cfg = { ...getFreeLlmConfig(), ...(options.config || {}) };
+  const model = (options.model || getEffectiveFreeLlmModel(cfg)).trim() || "auto";
+  const payload = {
+    model,
+    max_tokens: options.maxTokens ?? 4096,
+    messages: [{ role: "user", content: promptText }]
+  };
+  if (systemInstruction) {
+    payload.system = systemInstruction;
+  }
+
+  const data = await fetchFreeLlmJson("/v1/messages", {
+    method: "POST",
+    cfg,
+    body: payload
+  });
+
+  let text = "";
+  if (Array.isArray(data.content)) {
+    text = data.content
+      .filter((block) => block && (block.type === "text" || typeof block.text === "string"))
+      .map((block) => block.text || "")
+      .join("\n");
+  }
+  if (!text.trim()) {
+    throw new Error("Empty response from /v1/messages");
+  }
+  return {
+    text: text.trim(),
+    endpoint: "messages",
+    model,
+    routedModel: data._routed_via?.model || data.model || model,
+    platform: data._routed_via?.platform || "",
+    raw: data
+  };
+}
+
+/**
+ * FreeLLMAPI: Embeddings API (/v1/embeddings)
+ */
+async function callFreeLlmEmbeddings(input, options = {}) {
+  const cfg = { ...getFreeLlmConfig(), ...(options.config || {}) };
+  const model = (options.model || cfg.embeddingModel || "auto").trim() || "auto";
+  const data = await fetchFreeLlmJson("/v1/embeddings", {
+    method: "POST",
+    cfg,
+    body: { model, input }
+  });
+
+  const rows = Array.isArray(data.data)
+    ? [...data.data].sort((a, b) => (a.index || 0) - (b.index || 0))
+    : [];
+  const embeddings = rows.map((row) => row.embedding).filter((vec) => Array.isArray(vec));
+  if (!embeddings.length) {
+    throw new Error("Empty embeddings response from /v1/embeddings");
+  }
+  return {
+    embeddings,
+    dimensions: embeddings[0].length,
+    model: data.model || model,
+    usage: data.usage || null,
+    raw: data
+  };
+}
+
+/**
+ * Unified FreeLLMAPI call dispatching to the selected endpoint
+ */
+async function callFreeLlmApi(promptText, systemInstruction = "", options = {}) {
+  const cfg = { ...getFreeLlmConfig(), ...(options.config || {}) };
+  const endpoint = options.endpoint || cfg.endpoint || "chat";
+  if (endpoint === "responses") {
+    return callFreeLlmResponses(promptText, systemInstruction, { ...options, config: cfg });
+  }
+  if (endpoint === "messages") {
+    return callFreeLlmMessages(promptText, systemInstruction, { ...options, config: cfg });
+  }
+  return callFreeLlmChat(promptText, systemInstruction, { ...options, config: cfg });
+}
+
+/**
+ * Fetches live model list from FreeLLMAPI (/v1/models)
+ */
+async function fetchFreeLlmModels(cfg = getFreeLlmConfig()) {
+  const data = await fetchFreeLlmJson("/v1/models", { method: "GET", cfg });
+  const list = Array.isArray(data.data) ? data.data : [];
+  const available = list.filter((m) => m && m.available !== false);
+
+  const mapped = available.map((m) => {
+    let group = "models";
+    if (m.id === "auto" || m.id === "fusion" || m.id === "kilo-auto" || m.id === "free-router") {
+      group = "router";
+    } else if (/^claude-/i.test(m.id)) {
+      group = "claude";
+    }
+    return {
+      id: m.id,
+      name: m.name || m.id,
+      contextWindow: m.context_window || m.context_length || null,
+      group,
+      available: true
+    };
+  });
+
+  if (mapped.length > 0) {
+    freeLlmModelsCache = mapped;
+    freeLlmModelsStats = { loaded: true, available: available.length, total: list.length };
+  }
+  populateFreeLlmModelSelects();
+  return freeLlmModelsStats;
+}
+
+function fillSelectWithGroups(select, models, groups, selectedValue, valuePrefix = "") {
+  if (!select) return;
+  select.innerHTML = "";
+  const hasCurrent = models.some((m) => valuePrefix + m.id === selectedValue);
+  groups.forEach((g) => {
+    const items = models.filter((m) => m.group === g.key);
+    if (!items.length) return;
+    const optGroup = document.createElement("optgroup");
+    optGroup.label = g.label;
+    items.forEach((m) => {
+      const opt = document.createElement("option");
+      opt.value = valuePrefix + m.id;
+      opt.textContent = m.name && m.name !== m.id ? `${m.id} — ${m.name}` : m.id;
+      optGroup.appendChild(opt);
+    });
+    select.appendChild(optGroup);
+  });
+  if (selectedValue && !hasCurrent) {
+    const customOpt = document.createElement("option");
+    customOpt.value = selectedValue;
+    customOpt.textContent = `${selectedValue} (saved)`;
+    select.appendChild(customOpt);
+  }
+  select.value = selectedValue || (models[0] ? valuePrefix + models[0].id : "");
+}
+
+function getQuickModelSelectValue() {
+  const providerMode = getAiProviderMode();
+  const active = resolveActiveAiProvider();
+  const freeCfg = getFreeLlmConfig();
+  const freeAiCfg = getFreeAiConfig();
+  if (providerMode === "auto") {
+    return active === "freeai" ? `freeai:${freeAiCfg.model}` : `freellmapi:${freeCfg.model}`;
+  }
+  if (providerMode === "freeai") return freeAiCfg.model;
+  return freeCfg.model;
+}
+
+function populateQuickModelSelect() {
+  const quickModelSel = document.getElementById("select-ai-quick-model");
+  if (!quickModelSel) return;
+  const providerMode = getAiProviderMode();
+  const desired = getQuickModelSelectValue();
+
+  if (providerMode === "auto") {
+    quickModelSel.innerHTML = "";
+    const sections = [
+      { prefix: "freellmapi:", label: "FreeLLMAPI — Router / Multi-Model", models: freeLlmModelsCache.filter((m) => m.group === "router") },
+      { prefix: "freellmapi:", label: "FreeLLMAPI — Claude Slots", models: freeLlmModelsCache.filter((m) => m.group === "claude") },
+      { prefix: "freeai:", label: "FreeAI — Auto Routers (Free)", models: freeAiModelsCache.filter((m) => m.group === "auto") },
+      { prefix: "freeai:", label: "FreeAI — Models (Free)", models: freeAiModelsCache.filter((m) => m.group === "models") },
+      { prefix: "freellmapi:", label: "FreeLLMAPI — Available Models", models: freeLlmModelsCache.filter((m) => m.group === "models") }
+    ];
+    let hasDesired = false;
+    sections.forEach((sec) => {
+      if (!sec.models.length) return;
+      const optGroup = document.createElement("optgroup");
+      optGroup.label = sec.label;
+      sec.models.forEach((m) => {
+        const opt = document.createElement("option");
+        opt.value = sec.prefix + m.id;
+        if (opt.value === desired) hasDesired = true;
+        opt.textContent = m.name && m.name !== m.id ? `${m.id} — ${m.name}` : m.id;
+        optGroup.appendChild(opt);
+      });
+      quickModelSel.appendChild(optGroup);
+    });
+    if (desired && !hasDesired) {
+      const customOpt = document.createElement("option");
+      customOpt.value = desired;
+      customOpt.textContent = `${desired.replace(/^(freellmapi|freeai):/, "")} (saved)`;
+      quickModelSel.appendChild(customOpt);
+    }
+    quickModelSel.value = desired;
+  } else if (providerMode === "freeai") {
+    fillSelectWithGroups(
+      quickModelSel,
+      freeAiModelsCache,
+      [
+        { key: "auto", label: "FreeAI Auto Routers (Free)" },
+        { key: "models", label: "FreeAI Models (Free)" }
+      ],
+      desired
+    );
+  } else {
+    fillSelectWithGroups(
+      quickModelSel,
+      freeLlmModelsCache,
+      [
+        { key: "router", label: "Router / Multi-Model" },
+        { key: "claude", label: "Anthropic / Claude Slots" },
+        { key: "models", label: "Available Models" }
+      ],
+      desired
+    );
+  }
+}
+
+function populateFreeAiModelSelects() {
+  const cfg = getFreeAiConfig();
+  const settingsSel = document.getElementById("select-freeai-model");
+  fillSelectWithGroups(
+    settingsSel,
+    freeAiModelsCache,
+    [
+      { key: "auto", label: "Auto Routers (Free)" },
+      { key: "models", label: "FreeAI Models (Free)" }
+    ],
+    cfg.model
+  );
+
+  const countEl = document.getElementById("freeai-models-count");
+  if (countEl) {
+    countEl.textContent = freeAiModelsStats.loaded
+      ? `${freeAiModelsStats.available} available`
+      : `${freeAiModelsCache.length} built-in free models`;
+  }
+  populateQuickModelSelect();
+}
+
+function populateFreeLlmModelSelects() {
+  const cfg = getFreeLlmConfig();
+  const settingsSel = document.getElementById("select-freellmapi-model");
+  fillSelectWithGroups(
+    settingsSel,
+    freeLlmModelsCache,
+    [
+      { key: "router", label: "Router / Multi-Model" },
+      { key: "claude", label: "Anthropic / Claude Slots" },
+      { key: "models", label: "Available Models" }
+    ],
+    cfg.model
+  );
+
+  const countEl = document.getElementById("freellmapi-models-count");
+  if (countEl) {
+    if (freeLlmModelsStats.loaded) {
+      countEl.textContent = `${freeLlmModelsStats.available} available / ${freeLlmModelsStats.total} total`;
+    } else {
+      countEl.textContent = `${freeLlmModelsCache.length} curated defaults`;
+    }
+  }
+  populateQuickModelSelect();
+}
+
 function updateAiStatusUI() {
   const badge = document.getElementById("ai-modal-status-badge");
+  const serverBadge = document.getElementById("freellmapi-server-status-badge");
+  const freeAiBadge = document.getElementById("freeai-server-status-badge");
   const keyInput = document.getElementById("input-gemini-api-key");
-  const key = getGeminiApiKey();
+  const freeBaseInput = document.getElementById("input-freellmapi-base-url");
+  const freeKeyInput = document.getElementById("input-freellmapi-api-key");
+  const freeEndpointSel = document.getElementById("select-freellmapi-endpoint");
+  const freeCustomModelInput = document.getElementById("input-freellmapi-custom-model");
+  const freeEmbedInput = document.getElementById("input-freellmapi-embedding-model");
+  const freeAiBaseInput = document.getElementById("input-freeai-base-url");
+  const freeAiKeyInput = document.getElementById("input-freeai-api-key");
+  const freeAiCustomModelInput = document.getElementById("input-freeai-custom-model");
+  const freeAiModelSel = document.getElementById("select-freeai-model");
+  const providerSel = document.getElementById("select-ai-provider");
+  const quickProviderSel = document.getElementById("select-ai-quick-provider");
+  const quickEndpointSel = document.getElementById("select-ai-quick-endpoint");
+  const tabEmbedInput = document.getElementById("input-ai-embedding-model");
+  const textGen = document.getElementById("ai-generate-btn-text");
+  const btnGenerate = document.getElementById("btn-ai-generate");
 
-  if (keyInput && !keyInput.value) {
-    keyInput.value = key;
+  const geminiKey = getGeminiApiKey();
+  const freeCfg = getFreeLlmConfig();
+  const freeAiCfg = getFreeAiConfig();
+  const providerMode = getAiProviderMode();
+  const activeProvider = resolveActiveAiProvider();
+  const effectiveModel = getEffectiveFreeLlmModel(freeCfg);
+  const effectiveFreeAiModel = getEffectiveFreeAiModel(freeAiCfg);
+  const quickShowsFreeAi = providerMode === "freeai" || (providerMode === "auto" && activeProvider === "freeai");
+
+  if (keyInput && !keyInput.value) keyInput.value = geminiKey;
+  if (freeBaseInput && document.activeElement !== freeBaseInput) freeBaseInput.value = freeCfg.baseUrl;
+  if (freeKeyInput && !freeKeyInput.value && freeCfg.apiKey) freeKeyInput.value = freeCfg.apiKey;
+  if (freeKeyInput) {
+    freeKeyInput.placeholder =
+      freeLlmServerConfig.available && freeLlmServerConfig.hasApiKey
+        ? "Using server .env key (leave blank or override)"
+        : "freellmapi-...";
+  }
+  if (freeEndpointSel) freeEndpointSel.value = freeCfg.endpoint;
+  if (freeCustomModelInput && document.activeElement !== freeCustomModelInput) freeCustomModelInput.value = freeCfg.customModel;
+  if (freeEmbedInput && document.activeElement !== freeEmbedInput) freeEmbedInput.value = freeCfg.embeddingModel;
+  if (tabEmbedInput && document.activeElement !== tabEmbedInput) tabEmbedInput.value = freeCfg.embeddingModel;
+
+  if (freeAiBaseInput && document.activeElement !== freeAiBaseInput) freeAiBaseInput.value = freeAiCfg.baseUrl;
+  if (freeAiKeyInput && !freeAiKeyInput.value && freeAiCfg.apiKey) freeAiKeyInput.value = freeAiCfg.apiKey;
+  if (freeAiKeyInput) {
+    freeAiKeyInput.placeholder =
+      freeAiServerConfig.available && freeAiServerConfig.hasApiKey
+        ? "Using server .env key (leave blank or override)"
+        : "fai_...";
+  }
+  if (freeAiCustomModelInput && document.activeElement !== freeAiCustomModelInput) freeAiCustomModelInput.value = freeAiCfg.customModel;
+  if (freeAiModelSel && freeAiModelSel.value !== freeAiCfg.model) freeAiModelSel.value = freeAiCfg.model;
+
+  if (providerSel) providerSel.value = providerMode;
+  if (quickProviderSel) quickProviderSel.value = providerMode;
+  if (quickEndpointSel) {
+    quickEndpointSel.value = quickShowsFreeAi ? "chat" : freeCfg.endpoint;
+    quickEndpointSel.disabled = quickShowsFreeAi;
+    quickEndpointSel.title = quickShowsFreeAi
+      ? "FreeAI uses /api/v1/chat/completions"
+      : "Select FreeLLMAPI endpoint";
+  }
+
+  const quickModelSel = document.getElementById("select-ai-quick-model");
+  const settingsModelSel = document.getElementById("select-freellmapi-model");
+  if (quickModelSel) {
+    const desired = getQuickModelSelectValue();
+    if (quickModelSel.value !== desired) quickModelSel.value = desired;
+  }
+  if (settingsModelSel && settingsModelSel.value !== freeCfg.model) settingsModelSel.value = freeCfg.model;
+
+  const summaryEl = document.getElementById("ai-loaded-models-summary");
+  if (summaryEl) {
+    const freeCount = freeLlmModelsStats.loaded ? `${freeLlmModelsStats.available} live` : `${freeLlmModelsCache.length} default`;
+    const freeAiCount = freeAiModelsStats.loaded ? `${freeAiModelsStats.available} live` : `${freeAiModelsCache.length} built-in`;
+    const freeDot = isFreeLlmConfigured() ? "✓" : "○";
+    const freeAiDot = isFreeAiConfigured() ? "✓" : "○";
+    const gemDot = geminiKey ? "✓" : "○";
+    summaryEl.textContent = `${freeDot} FreeLLMAPI: ${freeCount} models   •   ${freeAiDot} FreeAI: ${freeAiCount} models (${effectiveFreeAiModel})   •   ${gemDot} Gemini`;
+  }
+
+  if (serverBadge) {
+    if (freeCfg.apiKey) {
+      serverBadge.textContent = "● Browser Key Active";
+      serverBadge.className = "text-[10px] text-emerald-700 font-bold bg-emerald-100 px-2 py-0.5 rounded";
+    } else if (freeLlmServerConfig.available && freeLlmServerConfig.hasApiKey) {
+      serverBadge.textContent = "● Server .env Key Active";
+      serverBadge.className = "text-[10px] text-emerald-700 font-bold bg-emerald-100 px-2 py-0.5 rounded";
+    } else if (freeLlmServerConfig.available) {
+      serverBadge.textContent = "● Proxy Ready (No Key)";
+      serverBadge.className = "text-[10px] text-amber-700 font-bold bg-amber-100 px-2 py-0.5 rounded";
+    } else {
+      serverBadge.textContent = "● Direct Mode (Use server.js for CORS)";
+      serverBadge.className = "text-[10px] text-slate-700 font-bold bg-slate-200 px-2 py-0.5 rounded";
+    }
+  }
+
+  if (freeAiBadge) {
+    if (freeAiCfg.apiKey) {
+      freeAiBadge.textContent = "● Browser Key Active";
+      freeAiBadge.className = "text-[10px] text-emerald-700 font-bold bg-emerald-100 px-2 py-0.5 rounded";
+    } else if (freeAiServerConfig.available && freeAiServerConfig.hasApiKey) {
+      freeAiBadge.textContent = "● Server .env Key Active";
+      freeAiBadge.className = "text-[10px] text-emerald-700 font-bold bg-emerald-100 px-2 py-0.5 rounded";
+    } else if (freeAiServerConfig.available) {
+      freeAiBadge.textContent = "● Proxy Ready (No Key)";
+      freeAiBadge.className = "text-[10px] text-amber-700 font-bold bg-amber-100 px-2 py-0.5 rounded";
+    } else {
+      freeAiBadge.textContent = "● Direct Mode (Use server.js for CORS)";
+      freeAiBadge.className = "text-[10px] text-slate-700 font-bold bg-slate-200 px-2 py-0.5 rounded";
+    }
   }
 
   if (badge) {
-    if (key) {
-      badge.textContent = "● Gemini AI Connected (Online)";
+    if (activeProvider === "freellmapi") {
+      badge.textContent = `● FreeLLMAPI (${freeCfg.endpoint} • ${effectiveModel})`;
       badge.className = "text-[9.5px] px-2 py-0.5 rounded-full font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30";
+    } else if (activeProvider === "freeai") {
+      badge.textContent = `● FreeAI (${effectiveFreeAiModel})`;
+      badge.className = "text-[9.5px] px-2 py-0.5 rounded-full font-bold bg-cyan-500/20 text-cyan-200 border border-cyan-400/30";
+    } else if (activeProvider === "gemini") {
+      badge.textContent = "● Gemini AI Connected (Online)";
+      badge.className = "text-[9.5px] px-2 py-0.5 rounded-full font-bold bg-sky-500/20 text-sky-300 border border-sky-400/30";
     } else {
       badge.textContent = "● Built-in Engine (Free Offline)";
       badge.className = "text-[9.5px] px-2 py-0.5 rounded-full font-bold bg-amber-400/20 text-amber-300 border border-amber-400/30";
     }
   }
+
+  if (textGen && (!btnGenerate || !btnGenerate.disabled)) {
+    if (activeProvider === "freellmapi") {
+      textGen.textContent = `🚀 Generate with FreeLLMAPI (${effectiveModel})`;
+    } else if (activeProvider === "freeai") {
+      textGen.textContent = `🚀 Generate with FreeAI (${effectiveFreeAiModel})`;
+    } else if (activeProvider === "gemini") {
+      textGen.textContent = "🚀 Generate with Gemini AI";
+    } else {
+      textGen.textContent = "🚀 Generate Questions (Built-in Engine)";
+    }
+  }
+}
+
+/**
+ * Calls whichever AI provider is active (FreeLLMAPI, FreeAI, or Gemini)
+ */
+async function callActiveAiApi(promptText, systemInstruction = "") {
+  const mode = getAiProviderMode();
+  const hasFreeLlm = isFreeLlmConfigured();
+  const hasFreeAi = isFreeAiConfigured();
+  const hasGemini = Boolean(getGeminiApiKey());
+
+  const tryFreeLlm = async () => {
+    const res = await callFreeLlmApi(promptText, systemInstruction);
+    return {
+      text: res.text,
+      source: "freellmapi",
+      endpoint: res.endpoint,
+      model: res.model,
+      routedModel: res.routedModel,
+      platform: res.platform
+    };
+  };
+
+  const tryFreeAi = async () => {
+    const res = await callFreeAiChat(promptText, systemInstruction);
+    return {
+      text: res.text,
+      source: "freeai",
+      endpoint: "chat",
+      model: res.model,
+      routedModel: res.routedModel
+    };
+  };
+
+  const tryGemini = async () => {
+    const text = await callGeminiApi(promptText, systemInstruction);
+    return { text, source: "gemini", model: "gemini" };
+  };
+
+  if (mode === "freellmapi") {
+    if (!hasFreeLlm) throw new Error("FreeLLMAPI is not configured. Open AI Settings to set your key or run server.js with .env.");
+    return tryFreeLlm();
+  }
+
+  if (mode === "freeai") {
+    if (!hasFreeAi) throw new Error("FreeAI is not configured. Open AI Settings to set your key or run server.js with .env.");
+    return tryFreeAi();
+  }
+
+  if (mode === "gemini") {
+    if (!hasGemini) throw new Error("Gemini API Key is not configured.");
+    return tryGemini();
+  }
+
+  let lastErr = null;
+  if (hasFreeLlm) {
+    try {
+      return await tryFreeLlm();
+    } catch (err) {
+      lastErr = err;
+      if (hasFreeAi || hasGemini) console.warn("FreeLLMAPI failed, trying next provider:", err);
+    }
+  }
+
+  if (hasFreeAi) {
+    try {
+      return await tryFreeAi();
+    } catch (err) {
+      lastErr = err;
+      if (hasGemini) console.warn("FreeAI failed, trying Gemini fallback:", err);
+    }
+  }
+
+  if (hasGemini) {
+    return tryGemini();
+  }
+
+  if (lastErr) throw lastErr;
+  throw new Error("NO_ONLINE_PROVIDER");
+}
+
+function getAiResultBadgeLabel(res, fallbackLabel) {
+  if (res.source === "freellmapi") {
+    return formatModelBadgeLabel(res.endpoint, res.routedModel || res.model);
+  }
+  if (res.source === "freeai") {
+    return `✨ FreeAI • ${res.routedModel || res.model}`;
+  }
+  if (res.source === "gemini") {
+    return "✨ Gemini 1.5/2.0 Flash";
+  }
+  return fallbackLabel;
+}
+
+function computeCosineSimilarity(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length || a.length === 0) return 0;
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    normA += a[i] * a[i];
+    normB += b[i] * b[i];
+  }
+  const denom = Math.sqrt(normA) * Math.sqrt(normB);
+  return denom ? dot / denom : 0;
+}
+
+function splitContentForEmbeddingCheck(text) {
+  const cleaned = String(text || "").trim();
+  if (!cleaned) return [];
+  const numbered = cleaned.split(/\n(?=\s*(?:Q\.?\s*)?\d+[\.\)]\s+)/i).map((s) => s.trim()).filter(Boolean);
+  if (numbered.length >= 2) {
+    return numbered.map((item) => item.split("\n")[0].trim()).filter((line) => line.length >= 4).slice(0, 40);
+  }
+  return cleaned.split(/\r?\n/).map((s) => s.trim()).filter((line) => line.length >= 4 && !line.startsWith("###")).slice(0, 40);
 }
 
 /**
@@ -12245,9 +13310,10 @@ Q10. भारतीय नागरिकों को वर्तमान �
  */
 async function generateExamQuestionsWithAi(promptText, studioMode = "auto", count = 10) {
   let effectiveMode = studioMode === "auto" ? (appState.currentMode || "mcq") : studioMode;
-  const hasKey = Boolean(getGeminiApiKey());
+  const activeProvider = resolveActiveAiProvider();
+  let warningMessage = "";
 
-  if (hasKey) {
+  if (activeProvider !== "builtin") {
     let systemInstruction = "";
     if (effectiveMode === "mcq" || effectiveMode === "slide") {
       systemInstruction = `You are a premier question setter for Indian competitive exams (Bihar Police Constable 10th level, Railway NTPC, SSC GD, BPSC, State exams).
@@ -12286,10 +13352,10 @@ Do NOT include markdown code blocks (\`\`\`). Output one-liners directly.`;
     }
 
     try {
-      const result = await callGeminiApi(promptText, systemInstruction);
-      return { text: result, source: "gemini" };
+      return await callActiveAiApi(promptText, systemInstruction);
     } catch (err) {
-      console.warn("Gemini API call failed, falling back to smart built-in generator:", err);
+      warningMessage = err && err.message ? err.message : "Online AI request failed";
+      console.warn("Online AI call failed, falling back to smart built-in generator:", err);
     }
   }
 
@@ -12311,17 +13377,18 @@ Do NOT include markdown code blocks (\`\`\`). Output one-liners directly.`;
     text = BUILTIN_AI_PRESETS.biharPolice;
   }
 
-  return { text: text, source: "builtin" };
+  return { text: text, source: "builtin", warning: warningMessage };
 }
 
 /**
  * Fixes, Proofreads, and Fact-Checks Content (Corrects Wrong Answers & Typos)
  */
 async function fixAndFactCheckWithAi(content, studioMode = "auto", options = {}) {
-  const hasKey = Boolean(getGeminiApiKey());
+  const activeProvider = resolveActiveAiProvider();
   const effectiveMode = studioMode === "auto" ? (appState.currentMode || "mcq") : studioMode;
+  let warningMessage = "";
 
-  if (hasKey && content && content.trim()) {
+  if (activeProvider !== "builtin" && content && content.trim()) {
     const sysInstruction = `You are a master educational proofreader, exam fact-checker, and pedagogical editor for Indian competitive exams.
 TASK:
 1. Fix all OCR scanning errors, broken Hindi/English characters, grammatical errors, and typos.
@@ -12330,10 +13397,10 @@ TASK:
 4. Retain the exact original question format (${effectiveMode.toUpperCase()}) without code blocks or conversational chatter.`;
 
     try {
-      const fixed = await callGeminiApi(`Please proofread, fact-check and correct these questions:\n\n${content}`, sysInstruction);
-      return { text: fixed, source: "gemini" };
+      return await callActiveAiApi(`Please proofread, fact-check and correct these questions:\n\n${content}`, sysInstruction);
     } catch (e) {
-      console.warn("Gemini proofread failed, using smart offline fixer:", e);
+      warningMessage = e && e.message ? e.message : "Online AI request failed";
+      console.warn("Online AI proofread failed, using smart offline fixer:", e);
     }
   }
 
@@ -12361,16 +13428,17 @@ TASK:
     return res;
   }).trim();
 
-  return { text: cleaned, source: "builtin" };
+  return { text: cleaned, source: "builtin", warning: warningMessage };
 }
 
 /**
  * Solves Questions and Generates Explanations
  */
 async function solveAndExplainWithAi(content, studioMode = "auto") {
-  const hasKey = Boolean(getGeminiApiKey());
+  const activeProvider = resolveActiveAiProvider();
+  let warningMessage = "";
 
-  if (hasKey && content && content.trim()) {
+  if (activeProvider !== "builtin" && content && content.trim()) {
     const sysInstruction = `You are an expert exam tutor. For each of the questions provided:
 1. Determine the 100% correct answer option (A, B, C, or D).
 2. Write 'उत्तर : (X)'.
@@ -12379,10 +13447,10 @@ async function solveAndExplainWithAi(content, studioMode = "auto") {
 Do not output markdown code blocks.`;
 
     try {
-      const solved = await callGeminiApi(`Solve these questions and add explanations:\n\n${content}`, sysInstruction);
-      return { text: solved, source: "gemini" };
+      return await callActiveAiApi(`Solve these questions and add explanations:\n\n${content}`, sysInstruction);
     } catch (e) {
-      console.warn("Gemini solver failed:", e);
+      warningMessage = e && e.message ? e.message : "Online AI request failed";
+      console.warn("Online AI solver failed:", e);
     }
   }
 
@@ -12409,25 +13477,150 @@ Do not output markdown code blocks.`;
     }
   }
 
-  return { text: resultLines.join("\n"), source: "builtin" };
+  return { text: resultLines.join("\n"), source: "builtin", warning: warningMessage };
 }
 
 /**
- * Sets up all Gemini AI Assistant UI elements, listeners & modals
+ * Sets up all AI Assistant UI elements, listeners & modals
  */
 function setupAiAssistant() {
   const modal = document.getElementById("ai-assistant-modal");
   const btnOpenHeader = document.getElementById("btn-open-ai-assistant");
   const btnClose = document.getElementById("btn-close-ai-modal");
   const btnToggleSettings = document.getElementById("btn-ai-toggle-settings");
+  let modelsAutoFetched = false;
+  let freeAiModelsAutoFetched = false;
 
+  populateFreeLlmModelSelects();
+  populateFreeAiModelSelects();
   updateAiStatusUI();
+
+  function readFreeAiFormConfig() {
+    const baseEl = document.getElementById("input-freeai-base-url");
+    const keyEl = document.getElementById("input-freeai-api-key");
+    const modelEl = document.getElementById("select-freeai-model");
+    const customModelEl = document.getElementById("input-freeai-custom-model");
+    const current = getFreeAiConfig();
+    return {
+      baseUrl: baseEl ? baseEl.value.trim() || DEFAULT_FREEAI_BASE_URL : current.baseUrl,
+      apiKey: keyEl ? keyEl.value.trim() : current.apiKey,
+      model: modelEl ? modelEl.value : current.model,
+      customModel: customModelEl ? customModelEl.value.trim() : current.customModel
+    };
+  }
+
+  async function refreshFreeAiModelsWithFeedback(silent = false) {
+    const btnRefresh = document.getElementById("btn-refresh-freeai-models");
+    const btnQuickRefresh = document.getElementById("btn-ai-quick-refresh-models");
+    const testEl = document.getElementById("freeai-test-result");
+    if (btnRefresh) btnRefresh.disabled = true;
+    if (btnQuickRefresh) btnQuickRefresh.disabled = true;
+    try {
+      const stats = await fetchFreeAiModels(readFreeAiFormConfig());
+      if (!silent) {
+        showToast(`Loaded ${stats.available} models from FreeAI!`, "success");
+        if (testEl) {
+          testEl.classList.remove("hidden");
+          testEl.textContent = `✓ Loaded ${stats.available} free models from FreeAI /models`;
+          testEl.className = "text-xs font-bold pt-1 text-emerald-600";
+        }
+      }
+    } catch (err) {
+      if (!silent) {
+        showToast("Failed to load FreeAI models: " + err.message, "error");
+        if (testEl) {
+          testEl.classList.remove("hidden");
+          testEl.textContent = `✕ FreeAI models fetch failed: ${err.message}`;
+          testEl.className = "text-xs font-bold pt-1 text-rose-600";
+        }
+      }
+    } finally {
+      if (btnRefresh) btnRefresh.disabled = false;
+      if (btnQuickRefresh) btnQuickRefresh.disabled = false;
+    }
+  }
+
+  async function refreshModelsWithFeedback(silent = false) {
+    const btnRefresh = document.getElementById("btn-refresh-freellmapi-models");
+    const btnQuickRefresh = document.getElementById("btn-ai-quick-refresh-models");
+    const testEl = document.getElementById("freellmapi-test-result");
+    if (btnRefresh) btnRefresh.disabled = true;
+    if (btnQuickRefresh) btnQuickRefresh.disabled = true;
+    try {
+      const cfg = readFreeLlmFormConfig();
+      const stats = await fetchFreeLlmModels(cfg);
+      if (!silent) {
+        showToast(`Loaded ${stats.available} available models from FreeLLMAPI (${stats.total} total)!`, "success");
+        if (testEl) {
+          testEl.classList.remove("hidden");
+          testEl.textContent = `✓ Loaded ${stats.available} available models (${stats.total} total) from /v1/models`;
+          testEl.className = "text-xs font-bold pt-1 text-emerald-600";
+        }
+      }
+    } catch (err) {
+      if (!silent) {
+        showToast("Failed to load FreeLLMAPI models: " + err.message, "error");
+        if (testEl) {
+          testEl.classList.remove("hidden");
+          testEl.textContent = `✕ Models fetch failed: ${err.message}`;
+          testEl.className = "text-xs font-bold pt-1 text-rose-600";
+        }
+      }
+    } finally {
+      if (btnRefresh) btnRefresh.disabled = false;
+      if (btnQuickRefresh) btnQuickRefresh.disabled = false;
+    }
+  }
+
+  function readFreeLlmFormConfig() {
+    const baseEl = document.getElementById("input-freellmapi-base-url");
+    const keyEl = document.getElementById("input-freellmapi-api-key");
+    const epEl = document.getElementById("select-freellmapi-endpoint");
+    const modelEl = document.getElementById("select-freellmapi-model");
+    const customModelEl = document.getElementById("input-freellmapi-custom-model");
+    const embedEl = document.getElementById("input-freellmapi-embedding-model");
+    const current = getFreeLlmConfig();
+    return {
+      baseUrl: baseEl ? baseEl.value.trim() || DEFAULT_FREELLMAPI_BASE_URL : current.baseUrl,
+      apiKey: keyEl ? keyEl.value.trim() : current.apiKey,
+      endpoint: epEl ? epEl.value : current.endpoint,
+      model: modelEl ? modelEl.value : current.model,
+      customModel: customModelEl ? customModelEl.value.trim() : current.customModel,
+      embeddingModel: embedEl ? embedEl.value.trim() || "auto" : current.embeddingModel
+    };
+  }
+
+  probeFreeLlmServerConfig().then((srv) => {
+    if (srv.available && srv.hasApiKey && !modelsAutoFetched) {
+      modelsAutoFetched = true;
+      refreshModelsWithFeedback(true);
+    }
+  });
+
+  probeFreeAiServerConfig().then((srv) => {
+    if (srv.available && srv.hasApiKey && !freeAiModelsAutoFetched) {
+      freeAiModelsAutoFetched = true;
+      refreshFreeAiModelsWithFeedback(true);
+    }
+  });
 
   function openAiModal(initialTab = "generate") {
     if (!modal) return;
     modal.classList.remove("hidden");
     switchAiTab(initialTab);
+    populateFreeLlmModelSelects();
+    populateFreeAiModelSelects();
     updateAiStatusUI();
+
+    if (!modelsAutoFetched && isFreeLlmConfigured()) {
+      modelsAutoFetched = true;
+      refreshModelsWithFeedback(true);
+    }
+
+    if (!freeAiModelsAutoFetched && isFreeAiConfigured()) {
+      freeAiModelsAutoFetched = true;
+      refreshFreeAiModelsWithFeedback(true);
+    }
 
     // Auto-select studio target matching active studio
     const selectTarget = document.getElementById("select-ai-studio-target");
@@ -12578,15 +13771,19 @@ function setupAiAssistant() {
 
       try {
         const res = await generateExamQuestionsWithAi(promptText, targetStudio, count);
-        const label = res.source === "gemini" ? "✨ Gemini 1.5/2.0 Flash" : "⚡ Built-in Exam Engine";
+        const label = getAiResultBadgeLabel(res, "⚡ Built-in Exam Engine");
         showAiOutput(res.text, label);
-        showToast(`Questions generated successfully via ${label}!`, "success");
+        if (res.warning) {
+          showToast(`Online AI failed (${res.warning}). Used built-in fallback.`, "warning");
+        } else {
+          showToast(`Questions generated successfully via ${label}!`, "success");
+        }
       } catch (err) {
         showToast("Generation failed: " + err.message, "error");
       } finally {
         if (spinnerGen) spinnerGen.classList.add("hidden");
-        if (textGen) textGen.textContent = "🚀 Generate with Gemini AI";
         btnGenerate.disabled = false;
+        updateAiStatusUI();
       }
     });
   }
@@ -12612,9 +13809,13 @@ function setupAiAssistant() {
 
       try {
         const res = await fixAndFactCheckWithAi(content, appState.currentMode || "mcq");
-        const label = res.source === "gemini" ? "✨ Gemini Verified" : "⚡ Offline Corrected";
+        const label = getAiResultBadgeLabel(res, "⚡ Offline Corrected");
         showAiOutput(res.text, label);
-        showToast("Proofread and fact-checked successfully!", "success");
+        if (res.warning) {
+          showToast(`Online AI failed (${res.warning}). Used offline autocorrect.`, "warning");
+        } else {
+          showToast("Proofread and fact-checked successfully!", "success");
+        }
       } catch (err) {
         showToast("Proofread failed: " + err.message, "error");
       } finally {
@@ -12646,15 +13847,207 @@ function setupAiAssistant() {
 
       try {
         const res = await solveAndExplainWithAi(content, appState.currentMode || "mcq");
-        const label = res.source === "gemini" ? "✨ Gemini Solved" : "⚡ Solved";
+        const label = getAiResultBadgeLabel(res, "⚡ Solved");
         showAiOutput(res.text, label);
-        showToast("Answers and explanations generated!", "success");
+        if (res.warning) {
+          showToast(`Online AI failed (${res.warning}). Used offline solver.`, "warning");
+        } else {
+          showToast("Answers and explanations generated!", "success");
+        }
       } catch (err) {
         showToast("Solve failed: " + err.message, "error");
       } finally {
         if (spinnerSolve) spinnerSolve.classList.add("hidden");
         if (textSolve) textSolve.textContent = "💡 Find Answers & Generate Explanations";
         btnRunSolve.disabled = false;
+      }
+    });
+  }
+
+  // 3b. Quick Provider / Endpoint / Model selectors in Generate Tab
+  const quickProviderSel = document.getElementById("select-ai-quick-provider");
+  const quickEndpointSel = document.getElementById("select-ai-quick-endpoint");
+  const quickModelSel = document.getElementById("select-ai-quick-model");
+  const btnQuickRefresh = document.getElementById("btn-ai-quick-refresh-models");
+  const providerSel = document.getElementById("select-ai-provider");
+
+  if (quickProviderSel) {
+    quickProviderSel.addEventListener("change", () => setAiProviderMode(quickProviderSel.value));
+  }
+  if (providerSel) {
+    providerSel.addEventListener("change", () => setAiProviderMode(providerSel.value));
+  }
+  if (quickEndpointSel) {
+    quickEndpointSel.addEventListener("change", () => setFreeLlmConfig({ endpoint: quickEndpointSel.value }));
+  }
+  if (quickModelSel) {
+    quickModelSel.addEventListener("change", () => {
+      const val = quickModelSel.value || "";
+      if (val.startsWith("freeai:")) {
+        const modelId = val.slice("freeai:".length);
+        setFreeAiConfig({ model: modelId, customModel: "" });
+        setAiProviderMode("freeai");
+        return;
+      }
+      if (val.startsWith("freellmapi:")) {
+        const modelId = val.slice("freellmapi:".length);
+        setFreeLlmConfig({ model: modelId, customModel: "" });
+        setAiProviderMode("freellmapi");
+        return;
+      }
+      const providerMode = getAiProviderMode();
+      const active = resolveActiveAiProvider();
+      if (providerMode === "freeai" || (providerMode === "auto" && active === "freeai")) {
+        setFreeAiConfig({ model: val, customModel: "" });
+      } else {
+        setFreeLlmConfig({ model: val, customModel: "" });
+      }
+    });
+  }
+  document.querySelectorAll(".ai-quick-model-pill").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      const p = pill.dataset.provider;
+      const m = pill.dataset.model;
+      if (p === "freeai" && m) {
+        setFreeAiConfig({ model: m, customModel: "" });
+        setAiProviderMode("freeai");
+        showToast(`Switched to FreeAI: ${m}`, "info");
+      } else if (p === "freellmapi" && m) {
+        setFreeLlmConfig({ model: m, customModel: "" });
+        setAiProviderMode("freellmapi");
+        showToast(`Switched to FreeLLMAPI: ${m}`, "info");
+      }
+    });
+  });
+  if (btnQuickRefresh) {
+    btnQuickRefresh.addEventListener("click", () => {
+      refreshModelsWithFeedback(false);
+      refreshFreeAiModelsWithFeedback(false);
+    });
+  }
+
+  // 3c. Embeddings Tab (/v1/embeddings)
+  const btnLoadEmbed = document.getElementById("btn-ai-load-embedding-content");
+  const tabEmbedModelInput = document.getElementById("input-ai-embedding-model");
+  const btnRunEmbed = document.getElementById("btn-ai-run-embedding");
+  const spinnerEmbed = document.getElementById("ai-embedding-spinner");
+  const textEmbedBtn = document.getElementById("ai-embedding-btn-text");
+  const btnFindDup = document.getElementById("btn-ai-find-duplicates");
+  const spinnerDup = document.getElementById("ai-dup-spinner");
+  const textDupBtn = document.getElementById("ai-dup-btn-text");
+  const embedResultEl = document.getElementById("ai-embedding-result");
+
+  if (btnLoadEmbed) {
+    btnLoadEmbed.addEventListener("click", () => {
+      const input = document.getElementById("input-ai-embedding-text");
+      if (input) input.value = getActiveStudioContent();
+    });
+  }
+
+  if (tabEmbedModelInput) {
+    tabEmbedModelInput.addEventListener("change", () => {
+      setFreeLlmConfig({ embeddingModel: tabEmbedModelInput.value.trim() || "auto" });
+    });
+  }
+
+  if (btnRunEmbed) {
+    btnRunEmbed.addEventListener("click", async () => {
+      const textInput = document.getElementById("input-ai-embedding-text");
+      const rawText = (textInput ? textInput.value : "").trim();
+      const model = (tabEmbedModelInput ? tabEmbedModelInput.value : "auto").trim() || "auto";
+      if (!rawText) {
+        showToast("Please enter text or load content for embeddings!", "error");
+        return;
+      }
+      setFreeLlmConfig({ embeddingModel: model });
+      if (spinnerEmbed) spinnerEmbed.classList.remove("hidden");
+      if (textEmbedBtn) textEmbedBtn.textContent = "Generating Embedding...";
+      btnRunEmbed.disabled = true;
+
+      try {
+        const res = await callFreeLlmEmbeddings(rawText, { model });
+        const vec = res.embeddings[0];
+        const preview = vec.slice(0, 10).map((n) => Number(n).toFixed(5)).join(", ");
+        if (embedResultEl) {
+          embedResultEl.classList.remove("hidden");
+          embedResultEl.className = "p-2.5 rounded-lg border border-emerald-200 bg-emerald-50 text-xs text-emerald-900 space-y-1";
+          embedResultEl.textContent = `✓ Model: ${res.model} | Dimensions: ${res.dimensions} | Sample: [${preview}, ...]`;
+        }
+        showAiOutput(JSON.stringify({ model: res.model, dimensions: res.dimensions, embedding: vec }, null, 2), formatModelBadgeLabel("embeddings", res.model));
+        showToast(`Embedding generated (${res.dimensions} dims)!`, "success");
+      } catch (err) {
+        if (embedResultEl) {
+          embedResultEl.classList.remove("hidden");
+          embedResultEl.className = "p-2.5 rounded-lg border border-rose-200 bg-rose-50 text-xs text-rose-800 font-medium";
+          embedResultEl.textContent = `✕ Embeddings error: ${err.message}`;
+        }
+        showToast("Embeddings failed: " + err.message, "error");
+      } finally {
+        if (spinnerEmbed) spinnerEmbed.classList.add("hidden");
+        if (textEmbedBtn) textEmbedBtn.textContent = "🧬 Generate Embedding Vector";
+        btnRunEmbed.disabled = false;
+      }
+    });
+  }
+
+  if (btnFindDup) {
+    btnFindDup.addEventListener("click", async () => {
+      const textInput = document.getElementById("input-ai-embedding-text");
+      const rawText = (textInput ? textInput.value : "").trim() || getActiveStudioContent();
+      const model = (tabEmbedModelInput ? tabEmbedModelInput.value : "auto").trim() || "auto";
+      const items = splitContentForEmbeddingCheck(rawText);
+      if (items.length < 2) {
+        showToast("Need at least 2 questions/lines to check similarity!", "error");
+        return;
+      }
+      setFreeLlmConfig({ embeddingModel: model });
+      if (spinnerDup) spinnerDup.classList.remove("hidden");
+      if (textDupBtn) textDupBtn.textContent = `Checking ${items.length} items...`;
+      btnFindDup.disabled = true;
+
+      try {
+        const res = await callFreeLlmEmbeddings(items, { model });
+        const pairs = [];
+        for (let i = 0; i < res.embeddings.length; i++) {
+          for (let j = i + 1; j < res.embeddings.length; j++) {
+            pairs.push({
+              i,
+              j,
+              score: computeCosineSimilarity(res.embeddings[i], res.embeddings[j])
+            });
+          }
+        }
+        pairs.sort((a, b) => b.score - a.score);
+        const dupPairs = pairs.filter((p) => p.score >= 0.85);
+        const topPairs = (dupPairs.length ? dupPairs : pairs.slice(0, 5));
+        const report = [
+          `Embeddings Model: ${res.model} (${res.dimensions} dims)`,
+          `Compared Items: ${items.length}`,
+          dupPairs.length ? `Near-Duplicate Pairs (>= 85%): ${dupPairs.length}` : "No near-duplicate pairs (>= 85%). Showing top matches:",
+          "",
+          ...topPairs.map((p, idx) => `${idx + 1}. ${(p.score * 100).toFixed(1)}% match\n   - #${p.i + 1}: ${items[p.i]}\n   - #${p.j + 1}: ${items[p.j]}`)
+        ].join("\n");
+
+        if (embedResultEl) {
+          embedResultEl.classList.remove("hidden");
+          embedResultEl.className = "p-2.5 rounded-lg border border-emerald-200 bg-emerald-50 text-xs text-emerald-900 font-medium";
+          embedResultEl.textContent = dupPairs.length
+            ? `Found ${dupPairs.length} near-duplicate pair(s) among ${items.length} items (model: ${res.model}).`
+            : `No near-duplicates (>= 85%) found among ${items.length} items (highest: ${(pairs[0].score * 100).toFixed(1)}%).`;
+        }
+        showAiOutput(report, formatModelBadgeLabel("embeddings", res.model));
+        showToast("Duplicate similarity check completed!", "success");
+      } catch (err) {
+        if (embedResultEl) {
+          embedResultEl.classList.remove("hidden");
+          embedResultEl.className = "p-2.5 rounded-lg border border-rose-200 bg-rose-50 text-xs text-rose-800 font-medium";
+          embedResultEl.textContent = `✕ Embeddings error: ${err.message}`;
+        }
+        showToast("Duplicate check failed: " + err.message, "error");
+      } finally {
+        if (spinnerDup) spinnerDup.classList.add("hidden");
+        if (textDupBtn) textDupBtn.textContent = "🔎 Check Duplicate Questions";
+        btnFindDup.disabled = false;
       }
     });
   }
@@ -12723,7 +14116,119 @@ function setupAiAssistant() {
     });
   }
 
-  // 5. Settings: Save & Test Gemini API Key
+  // 5. Settings: Save, Refresh & Test FreeLLMAPI
+  const btnSaveFree = document.getElementById("btn-save-freellmapi-config");
+  const btnRefreshFree = document.getElementById("btn-refresh-freellmapi-models");
+  const btnTestFree = document.getElementById("btn-test-freellmapi");
+  const freeTestResult = document.getElementById("freellmapi-test-result");
+  const selFreeEndpoint = document.getElementById("select-freellmapi-endpoint");
+  const selFreeModel = document.getElementById("select-freellmapi-model");
+
+  if (selFreeEndpoint) {
+    selFreeEndpoint.addEventListener("change", () => setFreeLlmConfig({ endpoint: selFreeEndpoint.value }));
+  }
+  if (selFreeModel) {
+    selFreeModel.addEventListener("change", () => setFreeLlmConfig({ model: selFreeModel.value, customModel: "" }));
+  }
+
+  if (btnSaveFree) {
+    btnSaveFree.addEventListener("click", () => {
+      const saved = setFreeLlmConfig(readFreeLlmFormConfig());
+      showToast(`FreeLLMAPI saved (${saved.endpoint} • ${getEffectiveFreeLlmModel(saved)})!`, "success");
+      populateFreeLlmModelSelects();
+      updateAiStatusUI();
+    });
+  }
+
+  if (btnRefreshFree) {
+    btnRefreshFree.addEventListener("click", () => refreshModelsWithFeedback(false));
+  }
+
+  if (btnTestFree) {
+    btnTestFree.addEventListener("click", async () => {
+      const cfg = setFreeLlmConfig(readFreeLlmFormConfig());
+      const epPath = FREELLMAPI_ENDPOINTS[cfg.endpoint]?.path || "/v1/chat/completions";
+      if (freeTestResult) {
+        freeTestResult.classList.remove("hidden");
+        freeTestResult.textContent = `⏳ Testing FreeLLMAPI ${epPath} (${getEffectiveFreeLlmModel(cfg)})...`;
+        freeTestResult.className = "text-xs font-medium pt-1 text-slate-600";
+      }
+
+      const t0 = performance.now();
+      try {
+        const res = await callFreeLlmApi("Respond with one word: OK", "", { config: cfg, maxTokens: 32 });
+        const lat = Math.round(performance.now() - t0);
+        if (freeTestResult) {
+          freeTestResult.textContent = `✓ Connected via ${epPath} -> ${res.routedModel} (${lat}ms): "${res.text.slice(0, 60)}"`;
+          freeTestResult.className = "text-xs font-bold pt-1 text-emerald-600";
+        }
+        showToast(`FreeLLMAPI connected (${res.routedModel})!`, "success");
+        updateAiStatusUI();
+      } catch (err) {
+        if (freeTestResult) {
+          freeTestResult.textContent = `✕ Connection failed (${epPath}): ${err.message}`;
+          freeTestResult.className = "text-xs font-bold pt-1 text-rose-600";
+        }
+        showToast("FreeLLMAPI test failed: " + err.message, "error");
+      }
+    });
+  }
+
+  // 5b. Settings: Save, Refresh & Test FreeAI
+  const btnSaveFreeAi = document.getElementById("btn-save-freeai-config");
+  const btnRefreshFreeAi = document.getElementById("btn-refresh-freeai-models");
+  const btnTestFreeAi = document.getElementById("btn-test-freeai");
+  const freeAiTestResult = document.getElementById("freeai-test-result");
+  const selFreeAiModel = document.getElementById("select-freeai-model");
+
+  if (selFreeAiModel) {
+    selFreeAiModel.addEventListener("change", () => setFreeAiConfig({ model: selFreeAiModel.value, customModel: "" }));
+  }
+
+  if (btnSaveFreeAi) {
+    btnSaveFreeAi.addEventListener("click", () => {
+      const saved = setFreeAiConfig(readFreeAiFormConfig());
+      showToast(`FreeAI saved (${getEffectiveFreeAiModel(saved)})!`, "success");
+      populateFreeAiModelSelects();
+      updateAiStatusUI();
+    });
+  }
+
+  if (btnRefreshFreeAi) {
+    btnRefreshFreeAi.addEventListener("click", () => refreshFreeAiModelsWithFeedback(false));
+  }
+
+  if (btnTestFreeAi) {
+    btnTestFreeAi.addEventListener("click", async () => {
+      const cfg = setFreeAiConfig(readFreeAiFormConfig());
+      const modelName = getEffectiveFreeAiModel(cfg);
+      if (freeAiTestResult) {
+        freeAiTestResult.classList.remove("hidden");
+        freeAiTestResult.textContent = `⏳ Testing FreeAI /chat/completions (${modelName})...`;
+        freeAiTestResult.className = "text-xs font-medium pt-1 text-slate-600";
+      }
+
+      const t0 = performance.now();
+      try {
+        const res = await callFreeAiChat("Respond with one word: OK", "", { config: cfg, maxTokens: 512 });
+        const lat = Math.round(performance.now() - t0);
+        if (freeAiTestResult) {
+          freeAiTestResult.textContent = `✓ Connected to FreeAI -> ${res.routedModel} (${lat}ms): "${res.text.slice(0, 60)}"`;
+          freeAiTestResult.className = "text-xs font-bold pt-1 text-emerald-600";
+        }
+        showToast(`FreeAI connected (${res.routedModel})!`, "success");
+        updateAiStatusUI();
+      } catch (err) {
+        if (freeAiTestResult) {
+          freeAiTestResult.textContent = `✕ FreeAI connection failed: ${err.message}`;
+          freeAiTestResult.className = "text-xs font-bold pt-1 text-rose-600";
+        }
+        showToast("FreeAI test failed: " + err.message, "error");
+      }
+    });
+  }
+
+  // 6. Settings: Save & Test Gemini API Key
   const btnSaveKey = document.getElementById("btn-save-gemini-key");
   const btnTestKey = document.getElementById("btn-test-gemini-key");
   const inputKey = document.getElementById("input-gemini-api-key");
@@ -12781,11 +14286,24 @@ function setupAiAssistant() {
 if (typeof window !== "undefined") {
   window.setupAiAssistant = setupAiAssistant;
   window.callGeminiApi = callGeminiApi;
+  window.callFreeLlmApi = callFreeLlmApi;
+  window.callFreeLlmChat = callFreeLlmChat;
+  window.callFreeLlmResponses = callFreeLlmResponses;
+  window.callFreeLlmMessages = callFreeLlmMessages;
+  window.callFreeLlmEmbeddings = callFreeLlmEmbeddings;
+  window.fetchFreeLlmModels = fetchFreeLlmModels;
+  window.callFreeAiChat = callFreeAiChat;
+  window.fetchFreeAiModels = fetchFreeAiModels;
+  window.callActiveAiApi = callActiveAiApi;
   window.generateExamQuestionsWithAi = generateExamQuestionsWithAi;
   window.fixAndFactCheckWithAi = fixAndFactCheckWithAi;
   window.solveAndExplainWithAi = solveAndExplainWithAi;
   window.getGeminiApiKey = getGeminiApiKey;
   window.setGeminiApiKey = setGeminiApiKey;
+  window.getFreeLlmConfig = getFreeLlmConfig;
+  window.setFreeLlmConfig = setFreeLlmConfig;
+  window.getFreeAiConfig = getFreeAiConfig;
+  window.setFreeAiConfig = setFreeAiConfig;
 }
 
 // ==========================================

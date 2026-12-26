@@ -14,7 +14,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;500;600;700;800&family=Hind:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Mukta:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Noto+Serif+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   
   <!-- Custom Core & Print Stylesheet -->
-  <link rel="stylesheet" href="styles.css?v=20261217">
+  <link rel="stylesheet" href="styles.css?v=20261226">
 
   <!-- Dynamic Studio Print Style (Injects precise @page dimensions per active Studio mode) -->
   <style id="dynamic-slide-page-style">
@@ -49,7 +49,129 @@
     }
   </script>
 </head>
-<body class="bg-slate-100 text-slate-800 h-screen flex flex-col overflow-hidden select-none">
+<body class="bg-slate-100 text-slate-800 h-screen flex flex-col overflow-hidden select-none auth-locked">
+
+  <!-- =========================================================================
+       0. EXECUTIVE FIRST-SCREEN LOGIN & SUPER ADMIN ACCESS GATE
+       ========================================================================= -->
+  <section id="auth-login-gate" class="no-print fixed inset-0 z-50 flex items-center justify-center bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 p-4 overflow-y-auto">
+    <div class="w-full max-w-4xl rounded-3xl bg-white/95 backdrop-blur-xl shadow-2xl border border-slate-200/80 overflow-hidden grid grid-cols-1 md:grid-cols-12">
+      
+      <!-- Left Hero Brand Showcase -->
+      <div class="md:col-span-5 bg-gradient-to-br from-slate-900 via-indigo-950 to-blue-950 text-white p-7 sm:p-8 flex flex-col justify-between relative overflow-hidden">
+        <div class="relative z-10 space-y-5">
+          <div class="inline-flex items-center gap-2.5 bg-white/10 border border-white/15 px-3 py-1.5 rounded-full">
+            <span class="w-6 h-6 rounded-md bg-gradient-to-tr from-blue-500 to-indigo-500 flex items-center justify-center font-black text-xs text-white shadow">EP</span>
+            <span class="text-[11px] font-bold tracking-wide text-blue-100">EDUPUBLISH STUDIO PORTAL</span>
+          </div>
+
+          <div class="space-y-2.5">
+            <h2 class="text-2xl font-black tracking-tight leading-snug text-white">
+              Secure Publication &amp; Admin Workspace
+            </h2>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              Role-verified access for Super Admins &amp; authorized Admins to create A4 GS Pointers, Exam Test Series, Smart Booklets &amp; Slides.
+            </p>
+          </div>
+
+          <div class="space-y-2.5 pt-2">
+            <div class="flex items-start gap-2.5 bg-white/5 border border-white/10 rounded-xl p-2.5">
+              <span class="text-amber-400 text-sm">👑</span>
+              <div>
+                <div class="text-xs font-bold text-white">Super Admin Control</div>
+                <div class="text-[10.5px] text-slate-300">Add admins, manage emails/passwords &amp; toggle access anytime.</div>
+              </div>
+            </div>
+            <div class="flex items-start gap-2.5 bg-white/5 border border-white/10 rounded-xl p-2.5">
+              <span class="text-sky-400 text-sm">🛡️</span>
+              <div>
+                <div class="text-xs font-bold text-white">Admin Studio Access</div>
+                <div class="text-[10.5px] text-slate-300">Authorized admins unlock all 4 PDF Studios instantly upon sign-in.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="relative z-10 pt-6 border-t border-white/10 mt-6 flex items-center justify-between text-[10px] text-slate-400 font-medium">
+          <span>Supabase RLS Protected</span>
+          <span>Cloud Auth Portal</span>
+        </div>
+      </div>
+
+      <!-- Right Authentication Card -->
+      <div class="md:col-span-7 p-6 sm:p-8 flex flex-col justify-center bg-white">
+        <div class="mb-5">
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold uppercase tracking-wider mb-2">
+            <span>🔐 Authorized Access Only</span>
+          </div>
+          <h3 id="auth-card-title" class="text-xl font-black text-slate-900 tracking-tight">Admin &amp; Studio Sign In</h3>
+          <p id="auth-card-subtitle" class="text-xs text-slate-500 mt-1">Sign in with your authorized email and password to access EduPublish Studio.</p>
+        </div>
+
+        <!-- Error Alert -->
+        <div id="auth-error-banner" class="hidden mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-start gap-2">
+          <span>⚠️</span>
+          <span id="auth-error-text"></span>
+        </div>
+
+        <!-- FIRST-TIME SUPER ADMIN SETUP FORM -->
+        <form id="form-superadmin-setup" class="space-y-3.5 hidden">
+          <div>
+            <label for="setup-sa-name" class="block text-xs font-bold text-slate-700 mb-1">Super Admin Full Name</label>
+            <input type="text" id="setup-sa-name" required placeholder="e.g. Sunil Kumar" class="w-full text-xs p-2.5 border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 select-text">
+          </div>
+          <div>
+            <label for="setup-sa-email" class="block text-xs font-bold text-slate-700 mb-1">Master Super Admin Email</label>
+            <input type="email" id="setup-sa-email" required placeholder="superadmin@example.com" class="w-full text-xs p-2.5 border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-mono select-text">
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="setup-sa-password" class="block text-xs font-bold text-slate-700 mb-1">Create Password</label>
+              <div class="relative">
+                <input type="password" id="setup-sa-password" required minlength="6" placeholder="Min 6 characters" class="w-full text-xs p-2.5 pr-9 border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 select-text">
+                <button type="button" data-toggle-password="setup-sa-password" class="absolute inset-y-0 right-2 text-xs text-slate-500 hover:text-slate-800 cursor-pointer">👁️</button>
+              </div>
+            </div>
+            <div>
+              <label for="setup-sa-confirm" class="block text-xs font-bold text-slate-700 mb-1">Confirm Password</label>
+              <div class="relative">
+                <input type="password" id="setup-sa-confirm" required minlength="6" placeholder="Re-enter password" class="w-full text-xs p-2.5 pr-9 border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 select-text">
+                <button type="button" data-toggle-password="setup-sa-confirm" class="absolute inset-y-0 right-2 text-xs text-slate-500 hover:text-slate-800 cursor-pointer">👁️</button>
+              </div>
+            </div>
+          </div>
+          <button type="submit" class="w-full py-2.5 px-4 bg-gradient-to-r from-amber-500 via-orange-500 to-rose-600 hover:from-amber-600 hover:to-rose-700 text-white font-extrabold rounded-xl text-xs shadow-lg shadow-orange-500/25 transition active:scale-95 cursor-pointer flex items-center justify-center gap-2">
+            <span>👑 Create Super Admin &amp; Enter Studio</span>
+          </button>
+        </form>
+
+        <!-- STANDARD LOGIN FORM -->
+        <form id="form-auth-login" class="space-y-4">
+          <div>
+            <label for="login-email" class="block text-xs font-bold text-slate-700 mb-1">Email Address</label>
+            <input type="email" id="login-email" required autocomplete="email" placeholder="admin@example.com" class="w-full text-xs p-2.5 border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono select-text">
+          </div>
+          <div>
+            <label for="login-password" class="block text-xs font-bold text-slate-700 mb-1">Password</label>
+            <div class="relative">
+              <input type="password" id="login-password" required autocomplete="current-password" placeholder="Enter your password" class="w-full text-xs p-2.5 pr-9 border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 select-text">
+              <button type="button" data-toggle-password="login-password" class="absolute inset-y-0 right-2.5 text-xs text-slate-500 hover:text-slate-800 cursor-pointer">👁️</button>
+            </div>
+          </div>
+          <div class="flex items-center justify-between text-xs">
+            <label class="inline-flex items-center gap-2 cursor-pointer text-slate-600 font-medium">
+              <input type="checkbox" id="login-remember" checked class="w-3.5 h-3.5 text-blue-600 rounded border-slate-300">
+              <span>Keep me signed in on this browser</span>
+            </label>
+          </div>
+          <button type="submit" class="w-full py-2.5 px-4 bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 hover:from-blue-700 hover:to-violet-700 text-white font-extrabold rounded-xl text-xs shadow-lg shadow-blue-600/25 transition active:scale-95 cursor-pointer flex items-center justify-center gap-2">
+            <span>🚀 Sign In to EduPublish Studio</span>
+          </button>
+        </form>
+      </div>
+
+    </div>
+  </section>
 
   <!-- =========================================================================
        1. TOP APPLICATION NAVIGATION BAR (Hidden in Print)
@@ -123,10 +245,10 @@
           <!-- Populated by JS -->
         </div>
 
-        <!-- Gemini AI Assistant Button -->
-        <button id="btn-open-ai-assistant" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 sm:py-2 bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 active:scale-95 text-white rounded-lg text-xs font-bold tracking-wide shadow-md shadow-purple-600/30 transition-all cursor-pointer flex-shrink-0 animate-pulse-subtle" title="Open Google Gemini AI Assistant for Question Generation, Fact-Checking & Fixes">
+        <!-- AI Assistant Button -->
+        <button id="btn-open-ai-assistant" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 sm:py-2 bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 active:scale-95 text-white rounded-lg text-xs font-bold tracking-wide shadow-md shadow-purple-600/30 transition-all cursor-pointer flex-shrink-0 animate-pulse-subtle" title="Open AI Assistant (FreeLLMAPI &amp; Gemini) for Question Generation, Fact-Checking, Embeddings &amp; Fixes">
           <span class="text-amber-300 text-sm">✨</span>
-          <span class="hidden sm:inline">Gemini AI</span>
+          <span class="hidden sm:inline">AI Assistant</span>
           <span class="sm:hidden">AI</span>
         </button>
 
@@ -134,6 +256,26 @@
         <div id="header-save-indicator" class="hidden sm:inline-flex items-center text-[10px] text-emerald-400 font-bold bg-emerald-950/60 border border-emerald-500/30 px-2 py-1 rounded" title="Auto-saved to your browser">
           ✓ Format Saved
         </div>
+
+        <!-- Super Admin Panel Trigger (Visible ONLY when logged in as Super Admin) -->
+        <button id="btn-open-superadmin-panel" type="button" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:py-2 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 active:scale-95 text-white rounded-lg text-xs font-extrabold shadow-md shadow-amber-500/25 transition-all cursor-pointer flex-shrink-0" title="Open Super Admin Control Panel">
+          <span>👑</span>
+          <span class="hidden md:inline">Super Admin</span>
+          <span id="badge-superadmin-admin-count" class="px-1.5 py-0.5 bg-black/25 rounded-full text-[10px] font-mono">0</span>
+        </button>
+
+        <!-- Account Profile + Role Pill -->
+        <button id="btn-open-account-profile" type="button" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-semibold transition cursor-pointer flex-shrink-0" title="Account settings &amp; password">
+          <span id="auth-header-role-badge" class="hidden xl:inline-flex"></span>
+          <span id="auth-header-user-name" class="hidden sm:inline max-w-[90px] truncate text-[11px] font-bold">Account</span>
+          <span class="sm:hidden">👤</span>
+        </button>
+
+        <!-- Logout Button -->
+        <button id="btn-auth-logout" type="button" class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 bg-rose-600/90 hover:bg-rose-600 text-white rounded-lg text-xs font-bold transition cursor-pointer flex-shrink-0" title="Sign out">
+          <span>🔒</span>
+          <span class="hidden lg:inline">Logout</span>
+        </button>
 
         <!-- Dedicated Save Format / Settings Button -->
         <button id="btn-header-save-format" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 sm:py-2 bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white rounded-lg text-xs font-bold tracking-wide shadow-md shadow-emerald-600/30 transition-all cursor-pointer flex-shrink-0" title="Save current format, styles, fonts & conditions as permanent default">
@@ -250,7 +392,7 @@
   <!-- =========================================================================
        2. MAIN WORKSPACE (SPLIT SCREEN: SIDEBAR ON LEFT, A4 PREVIEW ON RIGHT)
        ========================================================================= -->
-  <main class="flex-1 flex overflow-hidden">
+  <main id="app-main" class="flex-1 flex overflow-hidden">
     
     <!-- LEFT SIDEBAR: CONTROL PANEL / DASHBOARD -->
     <aside id="app-sidebar" class="no-print w-full md:w-[460px] lg:w-[480px] bg-white border-r border-slate-200 flex flex-col z-20 flex-shrink-0 shadow-lg select-text">
@@ -2793,9 +2935,13 @@
   <div id="toast-container" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
   <!-- Science 1000 One-Liners Dataset -->
-  <script src="science_1000_data.js?v=20261217"></script>
+  <script src="science_1000_data.js?v=20261226"></script>
+  <!-- Supabase JS v2 SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Role-Based Login & Super Admin Controller (Supabase Auth + RLS) -->
+  <script src="auth.js?v=20261226b"></script>
   <!-- Application Logic -->
-  <script src="app.js?v=20261217"></script>
+  <script src="app.js?v=20261226e"></script>
 
   <!-- Digital Board Fullscreen Presentation Modal -->
   <div id="slide-presentation-modal" class="slide-presentation-overlay hidden no-print">
@@ -2823,7 +2969,7 @@
   </div>
 
   <!-- =========================================================================
-       4. GEMINI AI ASSISTANT MODAL (Powered by Google Gemini 1.5 / 2.0 Flash)
+       4. AI ASSISTANT MODAL (FreeLLMAPI OpenAI/Anthropic + Google Gemini)
        ========================================================================= -->
   <div id="ai-assistant-modal" class="ai-modal-overlay hidden no-print">
     <div class="ai-modal-container">
@@ -2835,21 +2981,21 @@
             ✨
           </div>
           <div>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
               <h3 class="text-sm font-bold tracking-tight text-white flex items-center gap-1.5">
-                <span>Google Gemini AI Assistant</span>
+                <span>AI Assistant (FreeLLMAPI, FreeAI &amp; Gemini)</span>
               </h3>
               <span id="ai-modal-status-badge" class="text-[9.5px] px-2 py-0.5 rounded-full font-bold bg-amber-400/20 text-amber-300 border border-amber-400/30">
                 ● Free Engine (Built-in)
               </span>
             </div>
-            <p class="text-[10px] text-purple-200/80">Question Generation, Answer Verification, Fact-Checking &amp; Smart Corrections</p>
+            <p class="text-[10px] text-purple-200/80">FreeLLMAPI, FreeAI (auto/coding:free), Claude Messages, Embeddings &amp; Gemini</p>
           </div>
         </div>
 
         <div class="flex items-center gap-2">
           <button type="button" id="btn-ai-toggle-settings" class="px-2.5 py-1 text-xs bg-purple-900/50 hover:bg-purple-800/60 text-purple-200 border border-purple-500/30 rounded-lg font-semibold transition flex items-center gap-1 cursor-pointer">
-            <span>🔑 API Key</span>
+            <span>⚙️ AI Settings</span>
           </button>
           <button type="button" id="btn-close-ai-modal" class="w-7 h-7 rounded-lg bg-slate-800/80 hover:bg-rose-600/80 text-slate-300 hover:text-white flex items-center justify-center text-sm font-bold transition cursor-pointer">
             ✕
@@ -2860,16 +3006,19 @@
       <!-- Navigation Tabs -->
       <div class="flex border-b border-slate-200 bg-slate-50/80 px-3 overflow-x-auto">
         <button type="button" class="ai-tab-btn active" data-ai-tab="generate">
-          <span>🎯 Generate (प्रश्न व नोट्स बनाएं)</span>
+          <span>🎯 Generate</span>
         </button>
         <button type="button" class="ai-tab-btn" data-ai-tab="fix">
-          <span>🔍 Fix &amp; Fact-Check (ग़लत उत्तर व त्रुटि सही करें)</span>
+          <span>🔍 Fix &amp; Fact-Check</span>
         </button>
         <button type="button" class="ai-tab-btn" data-ai-tab="solve">
-          <span>💡 Solve &amp; Explain (उत्तर व व्याख्या जोड़ें)</span>
+          <span>💡 Solve &amp; Explain</span>
+        </button>
+        <button type="button" class="ai-tab-btn" data-ai-tab="embeddings">
+          <span>🧬 Embeddings</span>
         </button>
         <button type="button" class="ai-tab-btn" data-ai-tab="settings">
-          <span>⚙️ Gemini Key Settings</span>
+          <span>⚙️ AI Settings</span>
         </button>
       </div>
 
@@ -2897,6 +3046,48 @@
               <button type="button" class="ai-chip-btn" data-ai-prompt="भारतीय संविधान एवं राजव्यवस्था (Polity) के 20 सबसे महत्वपूर्ण One-Liners तैयार करें।">
                 <span>🏛️ Polity One-Liners (20 Qs)</span>
               </button>
+            </div>
+          </div>
+
+          <!-- Quick Provider / Endpoint / Model Bar -->
+          <div class="space-y-2 bg-purple-50/60 p-2.5 rounded-xl border border-purple-200/80">
+            <div id="ai-loaded-models-summary" class="text-[10.5px] font-mono font-bold text-purple-900 bg-white/80 border border-purple-200 rounded-lg px-2.5 py-1">
+              Loading models from FreeLLMAPI &amp; FreeAI...
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+              <div class="sm:col-span-3">
+                <label class="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">Provider</label>
+                <select id="select-ai-quick-provider" class="w-full text-[11px] p-1.5 border border-slate-300 rounded-lg bg-white font-semibold text-slate-800">
+                  <option value="auto">Auto (All Models)</option>
+                  <option value="freellmapi">FreeLLMAPI (Local)</option>
+                  <option value="freeai">FreeAI (auto/coding:free)</option>
+                  <option value="gemini">Google Gemini</option>
+                </select>
+              </div>
+              <div class="sm:col-span-3">
+                <label class="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">Endpoint</label>
+                <select id="select-ai-quick-endpoint" class="w-full text-[11px] p-1.5 border border-slate-300 rounded-lg bg-white font-semibold text-slate-800">
+                  <option value="chat">/v1/chat/completions</option>
+                  <option value="responses">/v1/responses</option>
+                  <option value="messages">/v1/messages (Claude)</option>
+                </select>
+              </div>
+              <div class="sm:col-span-6">
+                <label class="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">Model (FreeLLMAPI + FreeAI)</label>
+                <div class="flex gap-1.5">
+                  <select id="select-ai-quick-model" class="flex-1 min-w-0 text-[11px] p-1.5 border border-slate-300 rounded-lg bg-white font-semibold text-slate-800"></select>
+                  <button type="button" id="btn-ai-quick-refresh-models" class="px-2.5 py-1.5 bg-white hover:bg-purple-100 border border-slate-300 rounded-lg text-[11px] font-bold text-purple-700 cursor-pointer flex-shrink-0" title="Refresh models from FreeLLMAPI &amp; FreeAI">↻</button>
+                </div>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+              <span class="text-[10px] font-bold text-slate-500">Quick Pick:</span>
+              <button type="button" class="ai-quick-model-pill px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border border-emerald-300 cursor-pointer" data-provider="freellmapi" data-model="auto">FreeLLMAPI: auto</button>
+              <button type="button" class="ai-quick-model-pill px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border border-emerald-300 cursor-pointer" data-provider="freellmapi" data-model="fusion">fusion</button>
+              <button type="button" class="ai-quick-model-pill px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 hover:bg-purple-200 text-purple-800 border border-purple-300 cursor-pointer" data-provider="freellmapi" data-model="claude-sonnet-4-5">claude-sonnet-4-5</button>
+              <button type="button" class="ai-quick-model-pill px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border border-emerald-300 cursor-pointer" data-provider="freellmapi" data-model="qwen3.8-27b">qwen3.8-27b</button>
+              <button type="button" class="ai-quick-model-pill px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-100 hover:bg-cyan-200 text-cyan-900 border border-cyan-300 cursor-pointer" data-provider="freeai" data-model="auto/coding:free">FreeAI: auto/coding:free</button>
+              <button type="button" class="ai-quick-model-pill px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-100 hover:bg-cyan-200 text-cyan-900 border border-cyan-300 cursor-pointer" data-provider="freeai" data-model="auto/chat:free">FreeAI: auto/chat:free</button>
             </div>
           </div>
 
@@ -3001,8 +3192,178 @@
           </button>
         </div>
 
-        <!-- PANEL 4: GEMINI API KEY SETTINGS -->
+        <!-- PANEL 4: EMBEDDINGS (/v1/embeddings) -->
+        <div id="ai-panel-embeddings" class="ai-tab-panel space-y-3 hidden">
+          <div class="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-[11px] text-emerald-900 space-y-1">
+            <div class="font-bold flex items-center gap-1.5 text-emerald-950">
+              <span>🧬 FreeLLMAPI Embeddings (/v1/embeddings):</span>
+            </div>
+            <p><code>model: "auto"</code> या FreeLLMAPI के Embeddings tab से किसी family name का उपयोग करें। इससे आप embedding vector बना सकते हैं या active studio के duplicate questions खोज सकते हैं।</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-700 mb-1">Embedding Model / Family:</label>
+              <input type="text" id="input-ai-embedding-model" value="auto" placeholder="auto or embedding family" class="w-full text-xs p-2 border border-slate-300 rounded-lg bg-white font-mono">
+            </div>
+            <div class="flex items-end justify-end">
+              <button type="button" id="btn-ai-load-embedding-content" class="py-2 px-3 bg-purple-100 hover:bg-purple-200 text-purple-800 font-bold rounded-lg text-xs transition cursor-pointer">
+                <span>📋 Load from Active Studio</span>
+              </button>
+            </div>
+          </div>
+
+          <textarea id="input-ai-embedding-text" rows="5" placeholder="Embedding के लिए text या duplicate check के लिए multiple questions/lines यहाँ पेस्ट करें..." class="w-full text-xs font-mono p-2.5 border border-slate-300 rounded-lg bg-slate-50/50 leading-relaxed"></textarea>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button type="button" id="btn-ai-run-embedding" class="w-full py-2.5 px-4 bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-700 hover:to-cyan-700 text-white font-bold rounded-lg text-xs shadow-md transition flex items-center justify-center gap-2 cursor-pointer">
+              <span id="ai-embedding-spinner" class="hidden animate-spin">⏳</span>
+              <span id="ai-embedding-btn-text">🧬 Generate Embedding Vector</span>
+            </button>
+            <button type="button" id="btn-ai-find-duplicates" class="w-full py-2.5 px-4 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-bold rounded-lg text-xs shadow-md transition flex items-center justify-center gap-2 cursor-pointer">
+              <span id="ai-dup-spinner" class="hidden animate-spin">⏳</span>
+              <span id="ai-dup-btn-text">🔎 Check Duplicate Questions</span>
+            </button>
+          </div>
+
+          <div id="ai-embedding-result" class="hidden p-2.5 rounded-lg border text-xs"></div>
+        </div>
+
+        <!-- PANEL 5: AI PROVIDER SETTINGS (FreeLLMAPI + Google Gemini) -->
         <div id="ai-panel-settings" class="ai-tab-panel space-y-3 hidden">
+          <!-- Provider Selection -->
+          <div class="border border-purple-200 bg-purple-50/50 p-3 rounded-xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider">⚡ Active AI Provider</h4>
+              <p class="text-[10.5px] text-slate-600">Auto mode tries FreeLLMAPI first, then FreeAI, then Gemini if configured.</p>
+            </div>
+            <select id="select-ai-provider" class="text-xs p-2 border border-purple-300 rounded-lg bg-white font-bold text-slate-800">
+              <option value="auto">Auto (FreeLLMAPI → FreeAI → Gemini)</option>
+              <option value="freellmapi">FreeLLMAPI (Local Proxy)</option>
+              <option value="freeai">FreeAI (auto/coding:free)</option>
+              <option value="gemini">Google Gemini Only</option>
+            </select>
+          </div>
+
+          <!-- FreeLLMAPI Configuration Card -->
+          <div class="border border-emerald-200 bg-emerald-50/40 p-3.5 rounded-xl space-y-3">
+            <div class="flex items-center justify-between flex-wrap gap-2 border-b border-emerald-200/80 pb-2">
+              <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                <span>🔌 FreeLLMAPI (OpenAI &amp; Anthropic Compatible)</span>
+              </h4>
+              <span id="freellmapi-server-status-badge" class="text-[10px] text-slate-700 font-bold bg-slate-200 px-2 py-0.5 rounded">● Checking...</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">OpenAI Base URL:</label>
+                <input type="text" id="input-freellmapi-base-url" value="http://127.0.0.1:31415/v1" placeholder="http://127.0.0.1:31415/v1" class="w-full text-xs p-2 border border-slate-300 rounded-lg bg-white font-mono">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">API Key (Optional with server .env):</label>
+                <input type="password" id="input-freellmapi-api-key" placeholder="freellmapi-..." class="w-full text-xs p-2 border border-slate-300 rounded-lg bg-white font-mono">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">API Endpoint Mode:</label>
+                <select id="select-freellmapi-endpoint" class="w-full text-xs p-2 border border-slate-300 rounded-lg bg-white font-semibold text-slate-800">
+                  <option value="chat">Chat — /v1/chat/completions</option>
+                  <option value="responses">Responses — /v1/responses</option>
+                  <option value="messages">Messages — /v1/messages (Anthropic / Claude)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Embeddings Model (/v1/embeddings):</label>
+                <input type="text" id="input-freellmapi-embedding-model" value="auto" placeholder="auto or family name" class="w-full text-xs p-2 border border-slate-300 rounded-lg bg-white font-mono">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1 flex items-center justify-between">
+                  <span>Model:</span>
+                  <span id="freellmapi-models-count" class="text-[10px] font-mono text-emerald-700">13 curated defaults</span>
+                </label>
+                <select id="select-freellmapi-model" class="w-full text-xs p-2 border border-slate-300 rounded-lg bg-white font-semibold text-slate-800"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Custom Model Override (optional):</label>
+                <input type="text" id="input-freellmapi-custom-model" placeholder="e.g. qwen3.5-397b, fusion, claude-opus-4-5" class="w-full text-xs p-2 border border-slate-300 rounded-lg bg-white font-mono">
+              </div>
+            </div>
+
+            <div class="text-[10.5px] text-slate-600 bg-white/80 border border-slate-200 rounded-lg px-2.5 py-2 font-mono leading-relaxed">
+              <div><strong>Chat:</strong> /v1/chat/completions &nbsp;|&nbsp; <strong>Responses:</strong> /v1/responses</div>
+              <div><strong>Messages:</strong> /v1/messages (Claude) &nbsp;|&nbsp; <strong>Embeddings:</strong> /v1/embeddings</div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="btn-save-freellmapi-config" class="py-2 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs transition cursor-pointer">
+                <span>💾 Save FreeLLMAPI Settings</span>
+              </button>
+              <button type="button" id="btn-refresh-freellmapi-models" class="py-2 px-3 bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-bold rounded-lg text-xs transition cursor-pointer">
+                <span>↻ Refresh Models</span>
+              </button>
+              <button type="button" id="btn-test-freellmapi" class="py-2 px-3 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold rounded-lg text-xs transition cursor-pointer">
+                <span>⚡ Test Connection</span>
+              </button>
+            </div>
+
+            <div id="freellmapi-test-result" class="text-xs font-medium pt-1 hidden"></div>
+          </div>
+
+          <!-- FreeAI Configuration Card -->
+          <div class="border border-cyan-200 bg-cyan-50/40 p-3.5 rounded-xl space-y-3">
+            <div class="flex items-center justify-between flex-wrap gap-2 border-b border-cyan-200/80 pb-2">
+              <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                <span>🌐 FreeAI (OpenAI-Compatible Cloud)</span>
+              </h4>
+              <span id="freeai-server-status-badge" class="text-[10px] text-slate-700 font-bold bg-slate-200 px-2 py-0.5 rounded">● Checking...</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Base URL:</label>
+                <input type="text" id="input-freeai-base-url" value="https://www.freeai.com/api/v1" placeholder="https://www.freeai.com/api/v1" class="w-full text-xs p-2 border border-slate-300 rounded-lg bg-white font-mono">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">API Key (Optional with server .env):</label>
+                <input type="password" id="input-freeai-api-key" placeholder="fai_..." class="w-full text-xs p-2 border border-slate-300 rounded-lg bg-white font-mono">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1 flex items-center justify-between">
+                  <span>Model:</span>
+                  <span id="freeai-models-count" class="text-[10px] font-mono text-cyan-700">8 built-in free models</span>
+                </label>
+                <select id="select-freeai-model" class="w-full text-xs p-2 border border-slate-300 rounded-lg bg-white font-semibold text-slate-800"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Custom Model Override (optional):</label>
+                <input type="text" id="input-freeai-custom-model" placeholder="e.g. auto/coding:free, auto/chat:free" class="w-full text-xs p-2 border border-slate-300 rounded-lg bg-white font-mono">
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="btn-save-freeai-config" class="py-2 px-4 bg-cyan-600 hover:bg-cyan-700 text-white font-bold rounded-lg text-xs transition cursor-pointer">
+                <span>💾 Save FreeAI Settings</span>
+              </button>
+              <button type="button" id="btn-refresh-freeai-models" class="py-2 px-3 bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-bold rounded-lg text-xs transition cursor-pointer">
+                <span>↻ Refresh Models</span>
+              </button>
+              <button type="button" id="btn-test-freeai" class="py-2 px-3 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold rounded-lg text-xs transition cursor-pointer">
+                <span>⚡ Test Connection</span>
+              </button>
+            </div>
+
+            <div id="freeai-test-result" class="text-xs font-medium pt-1 hidden"></div>
+          </div>
+
+          <!-- Google Gemini Card -->
           <div class="border border-slate-200 bg-slate-50/70 p-3.5 rounded-xl space-y-3">
             <div class="flex items-center justify-between border-b border-slate-200 pb-2">
               <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
@@ -3020,7 +3381,7 @@
               <input type="password" id="input-gemini-api-key" placeholder="AIzaSy..." class="w-full text-xs p-2.5 border border-slate-300 rounded-lg bg-white font-mono">
             </div>
 
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
               <button type="button" id="btn-save-gemini-key" class="py-2 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs transition cursor-pointer">
                 <span>💾 Save API Key</span>
               </button>
@@ -3059,6 +3420,200 @@
 
       </div>
 
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       5. SUPER ADMIN CONTROL PANEL MODAL (Full Admin Access & Credential Hub)
+       ========================================================================= -->
+  <div id="superadmin-modal" class="no-print fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-3 sm:p-5">
+    <div class="w-full max-w-5xl max-h-[92vh] bg-slate-50 rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden relative">
+      
+      <!-- Modal Header -->
+      <div class="p-4 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white flex items-center justify-between border-b border-indigo-500/20 flex-shrink-0">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-500 to-orange-600 flex items-center justify-center text-lg shadow">👑</div>
+          <div>
+            <h3 class="text-sm sm:text-base font-extrabold tracking-tight flex items-center gap-2">
+              <span>Super Admin Control Center</span>
+              <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40 font-bold">Master Root</span>
+            </h3>
+            <p class="text-[11px] text-slate-300">Add admins, manage emails &amp; passwords, enable/block website access &amp; master site lock.</p>
+          </div>
+        </div>
+        <button type="button" id="btn-close-superadmin-modal" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white flex items-center justify-center font-bold transition cursor-pointer">✕</button>
+      </div>
+
+      <!-- Body Content -->
+      <div class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4 select-text">
+
+        <!-- KPI Summary + Master Lock Bar -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+          <div class="p-3 bg-white border border-slate-200 rounded-xl shadow-sm">
+            <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Total Admins</div>
+            <div id="sa-stat-total" class="text-2xl font-black text-slate-900 mt-0.5">0</div>
+          </div>
+          <div class="p-3 bg-white border border-emerald-200 rounded-xl shadow-sm">
+            <div class="text-[10px] font-bold text-emerald-700 uppercase tracking-wider">Active Access</div>
+            <div id="sa-stat-active" class="text-2xl font-black text-emerald-600 mt-0.5">0</div>
+          </div>
+          <div class="p-3 bg-white border border-rose-200 rounded-xl shadow-sm">
+            <div class="text-[10px] font-bold text-rose-700 uppercase tracking-wider">Blocked / Disabled</div>
+            <div id="sa-stat-disabled" class="text-2xl font-black text-rose-600 mt-0.5">0</div>
+          </div>
+          <div class="p-3 bg-white border border-amber-200 rounded-xl shadow-sm flex flex-col justify-between">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] font-bold text-slate-700 uppercase tracking-wider">Master Site Lock</span>
+              <input type="checkbox" id="sa-toggle-site-lock" class="w-4 h-4 text-rose-600 rounded border-slate-300 cursor-pointer">
+            </div>
+            <div id="sa-site-lock-status" class="text-[11px] font-bold text-emerald-600 mt-1">🔓 Open — Active Admins can access website</div>
+          </div>
+        </div>
+
+        <!-- Main Two-Column Control Area -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          
+          <!-- Left: Add New Admin + Self Credentials + Backup -->
+          <div class="lg:col-span-5 space-y-4">
+            <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
+              <h4 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider border-b border-slate-100 pb-2">➕ Add New Admin</h4>
+              <form id="form-sa-add-admin" class="space-y-2.5">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Admin Full Name</label>
+                  <input type="text" id="sa-input-name" required placeholder="e.g. Rahul Sharma" class="w-full text-xs p-2 border border-slate-300 rounded-lg bg-slate-50 focus:bg-white">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Admin Email</label>
+                  <input type="email" id="sa-input-email" required placeholder="admin@company.com" class="w-full text-xs p-2 border border-slate-300 rounded-lg bg-slate-50 focus:bg-white font-mono">
+                </div>
+                <div>
+                  <div class="flex items-center justify-between mb-1">
+                    <label class="text-[11px] font-bold text-slate-700">Access Password</label>
+                    <button type="button" id="btn-sa-gen-pass" class="text-[10px] font-bold text-indigo-600 hover:text-indigo-800 cursor-pointer">🎲 Generate Strong</button>
+                  </div>
+                  <input type="text" id="sa-input-password" required minlength="6" placeholder="Min 6 chars password for admin login" class="w-full text-xs p-2 border border-slate-300 rounded-lg bg-slate-50 focus:bg-white font-mono">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">Initial Website Access</label>
+                  <select id="sa-input-status" class="w-full text-xs p-2 border border-slate-300 rounded-lg bg-slate-50 font-semibold">
+                    <option value="active">✅ Active (Allowed to access website)</option>
+                    <option value="disabled">⛔ Disabled (Blocked until enabled)</option>
+                  </select>
+                </div>
+                <button type="submit" class="w-full py-2 px-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg text-xs shadow transition cursor-pointer">
+                  ➕ Create Admin Account
+                </button>
+              </form>
+            </div>
+
+            <!-- Super Admin Own Account Settings -->
+            <div class="bg-white border border-amber-200 rounded-xl p-4 shadow-sm space-y-3">
+              <h4 class="text-xs font-extrabold text-amber-800 uppercase tracking-wider border-b border-amber-100 pb-2">👑 My Super Admin Credentials</h4>
+              <form id="form-sa-self-update" class="space-y-2.5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Name</label>
+                    <input type="text" id="sa-self-name" required class="w-full text-xs p-2 border border-slate-300 rounded-lg bg-slate-50">
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Super Admin Email</label>
+                    <input type="email" id="sa-self-email" required class="w-full text-xs p-2 border border-slate-300 rounded-lg bg-slate-50 font-mono">
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">New Password (leave blank to keep current)</label>
+                  <input type="password" id="sa-self-password" minlength="6" placeholder="••••••••" class="w-full text-xs p-2 border border-slate-300 rounded-lg bg-slate-50">
+                </div>
+                <button type="submit" class="w-full py-2 px-3 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg text-xs transition cursor-pointer">
+                  💾 Update Super Admin Details
+                </button>
+              </form>
+
+              <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2">
+                <button type="button" id="btn-sa-export-backup" class="flex-1 py-1.5 px-2.5 bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-bold rounded-lg transition cursor-pointer">
+                  ⬇️ Backup Admins JSON
+                </button>
+                <label class="flex-1 py-1.5 px-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-[11px] font-bold rounded-lg text-center transition cursor-pointer">
+                  <span>⬆️ Restore Backup</span>
+                  <input type="file" id="input-sa-import-backup" accept=".json" class="hidden">
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Admin Directory & Access Controls -->
+          <div class="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col gap-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2">
+              <h4 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider">🛡️ Authorized Admins &amp; Access List</h4>
+              <input type="search" id="sa-search-admins" placeholder="Search admin name or email..." class="text-xs px-3 py-1.5 border border-slate-300 rounded-lg bg-slate-50 sm:w-56">
+            </div>
+            <div id="sa-admins-list" class="space-y-2.5 max-h-[430px] overflow-y-auto pr-1">
+              <!-- Populated by auth.js -->
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Inline Edit Admin Credentials Modal -->
+      <div id="sa-edit-admin-modal" class="hidden absolute inset-0 z-10 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 p-5 space-y-3">
+          <h4 class="text-sm font-extrabold text-slate-900">🔑 Edit Admin Email &amp; Password</h4>
+          <form id="form-sa-edit-admin" class="space-y-3">
+            <input type="hidden" id="sa-edit-id">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Admin Name</label>
+              <input type="text" id="sa-edit-name" required class="w-full text-xs p-2 border border-slate-300 rounded-lg">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Admin Email</label>
+              <input type="email" id="sa-edit-email" required class="w-full text-xs p-2 border border-slate-300 rounded-lg font-mono">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">New Password (optional — leave blank to keep current)</label>
+              <input type="text" id="sa-edit-password" minlength="6" placeholder="Enter new password (min 6 chars)" class="w-full text-xs p-2 border border-slate-300 rounded-lg font-mono">
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-2">
+              <button type="button" id="btn-sa-cancel-edit" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">Cancel</button>
+              <button type="submit" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer">Save Changes</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       6. ACCOUNT PROFILE MODAL (Change Own Password for Logged-In Admin)
+       ========================================================================= -->
+  <div id="admin-profile-modal" class="no-print fixed inset-0 z-50 hidden flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden select-text">
+      <div class="p-4 bg-slate-900 text-white flex items-center justify-between">
+        <h3 class="text-sm font-extrabold">👤 Account Profile &amp; Security</h3>
+        <button type="button" id="btn-close-profile-modal" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white flex items-center justify-center font-bold cursor-pointer">✕</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
+          <div id="profile-display-role" class="text-[11px] font-extrabold text-indigo-700"></div>
+          <div id="profile-display-name" class="text-sm font-extrabold text-slate-900"></div>
+          <div id="profile-display-email" class="text-xs font-mono text-slate-600"></div>
+        </div>
+        <form id="form-own-password-update" class="space-y-3">
+          <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Change Your Password</h4>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Current Password</label>
+            <input type="password" id="profile-current-pass" required class="w-full text-xs p-2 border border-slate-300 rounded-lg">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">New Password</label>
+            <input type="password" id="profile-new-pass" required minlength="6" class="w-full text-xs p-2 border border-slate-300 rounded-lg">
+          </div>
+          <button type="submit" class="w-full py-2 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg text-xs cursor-pointer">
+            🔑 Update Password
+          </button>
+        </form>
+      </div>
     </div>
   </div>
 

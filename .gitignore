@@ -4,4 +4,8 @@ node_modules/
 Thumbs.db
 .vscode/
 .idea/
+.env
+.env.local
+.env.*.local
+
 

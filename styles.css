@@ -49,6 +49,22 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* First-Screen Auth Lock Gate */
+body.auth-locked #app-header,
+body.auth-locked #app-main {
+  display: none !important;
+}
+
+@media print {
+  body.auth-locked #app-header,
+  body.auth-locked #app-main,
+  #auth-login-gate,
+  #superadmin-modal,
+  #admin-profile-modal {
+    display: none !important;
+  }
+}
+
 /* Document content uses dynamically selected Font Family */
 .gs-document-font {
   font-family: var(--doc-font-family, var(--font-devanagari));
