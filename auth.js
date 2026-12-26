@@ -6,18 +6,23 @@
 
 const SUPABASE_URL = "https://sryflxsgucmwnwzcltem.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_SJOpWiemkz9S4tvfULbMkw_kFUUWy_C";
+const SUPABASE_PROJECT_REF = "sryflxsgucmwnwzcltem";
 const ADMIN_CONTROL_FUNCTION = "admin-control";
 const AUTH_REMEMBER_PREF_KEY = "EDUPUBLISH_AUTH_REMEMBER_V1";
+const AUTH_UI_CACHE_KEY = "EDUPUBLISH_AUTH_UI_CACHE_V1";
+const SUPABASE_SDK_FALLBACK_URL = "https://unpkg.com/@supabase/supabase-js@2";
 const MIN_PASSWORD_LENGTH = 6;
 
 let supabaseClientInstance = null;
+let supabaseSdkWaitPromise = null;
 let authCurrentUser = null;
 let authSiteLockForAdmins = false;
 let authCachedAdmins = [];
 let authCachedSuperAdmin = null;
 let authSignOutInProgress = false;
 let authMonitorIntervalId = null;
-let authInitialized = false;
+let authListenersBound = false;
+let authBootStarted = false;
 
 // -----------------------------------------------------------------------------
 // STORAGE ADAPTER ("Keep me signed in" vs Session-only persistence)
@@ -72,9 +77,71 @@ function createAdaptiveAuthStorage() {
   };
 }
 
-function getSupabaseClient() {
-  if (supabaseClientInstance) return supabaseClientInstance;
-  const factory =
+function readAuthUiCache() {
+  try {
+    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(AUTH_UI_CACHE_KEY) : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeAuthUiCache(patch) {
+  try {
+    if (typeof localStorage === "undefined") return;
+    const prev = readAuthUiCache() || {};
+    const next = { ...prev, ...patch, updatedAt: Date.now() };
+    localStorage.setItem(AUTH_UI_CACHE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage limits
+  }
+}
+
+function clearAuthUiProfileCache() {
+  try {
+    if (typeof localStorage === "undefined") return;
+    const prev = readAuthUiCache();
+    if (!prev) return;
+    localStorage.setItem(
+      AUTH_UI_CACHE_KEY,
+      JSON.stringify({ hasSuperAdmin: Boolean(prev.hasSuperAdmin), updatedAt: Date.now() }),
+    );
+  } catch {}
+}
+
+function readRawLocalSupabaseSession() {
+  const tokenKey = `sb-${SUPABASE_PROJECT_REF}-auth-token`;
+  for (const store of [
+    typeof sessionStorage !== "undefined" ? sessionStorage : null,
+    typeof localStorage !== "undefined" ? localStorage : null,
+  ]) {
+    if (!store) continue;
+    try {
+      const raw = store.getItem(tokenKey);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.access_token && parsed.user && parsed.user.id) {
+        return parsed;
+      }
+    } catch {}
+  }
+  return null;
+}
+
+function withTimeout(promise, ms = 7000, label = "Request timed out") {
+  let timer = null;
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(label)), ms);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
+
+function getSupabaseFactorySync() {
+  return (
     (typeof window !== "undefined" && window.supabase && typeof window.supabase.createClient === "function"
       ? window.supabase.createClient
       : null) ||
@@ -82,7 +149,46 @@ function getSupabaseClient() {
     globalThis.supabase &&
     typeof globalThis.supabase.createClient === "function"
       ? globalThis.supabase.createClient
-      : null);
+      : null)
+  );
+}
+
+function ensureSupabaseSdkLoaded(timeoutMs = 7000) {
+  if (getSupabaseFactorySync()) return Promise.resolve(true);
+  if (supabaseSdkWaitPromise) return supabaseSdkWaitPromise;
+
+  supabaseSdkWaitPromise = new Promise((resolve, reject) => {
+    const start = Date.now();
+    let fallbackInjected = false;
+
+    const timer = setInterval(() => {
+      if (getSupabaseFactorySync()) {
+        clearInterval(timer);
+        resolve(true);
+        return;
+      }
+      const elapsed = Date.now() - start;
+      if (!fallbackInjected && elapsed >= 1800 && typeof document !== "undefined" && document.head) {
+        fallbackInjected = true;
+        const s = document.createElement("script");
+        s.async = true;
+        s.src = SUPABASE_SDK_FALLBACK_URL;
+        document.head.appendChild(s);
+      }
+      if (elapsed >= timeoutMs) {
+        clearInterval(timer);
+        supabaseSdkWaitPromise = null;
+        reject(new Error("Supabase JS SDK could not load within timeout. Please check your network."));
+      }
+    }, 40);
+  });
+
+  return supabaseSdkWaitPromise;
+}
+
+function getSupabaseClient() {
+  if (supabaseClientInstance) return supabaseClientInstance;
+  const factory = getSupabaseFactorySync();
 
   if (!factory) {
     throw new Error("Supabase JS SDK failed to load. Please check your internet connection and reload.");
@@ -99,9 +205,15 @@ function getSupabaseClient() {
   return supabaseClientInstance;
 }
 
+async function getSupabaseClientAsync() {
+  await ensureSupabaseSdkLoaded(8000);
+  return getSupabaseClient();
+}
+
 // Reset cached client (useful in tests)
 function resetSupabaseClientForTests() {
   supabaseClientInstance = null;
+  supabaseSdkWaitPromise = null;
   authCurrentUser = null;
   authSiteLockForAdmins = false;
   authCachedAdmins = [];
@@ -211,15 +323,19 @@ async function parseEdgeFunctionError(error, fallback = "Authentication service 
   return { message, code, status };
 }
 
-async function invokeAdminControl(action, payload = {}, accessTokenOverride = null) {
-  const client = getSupabaseClient();
+async function invokeAdminControl(action, payload = {}, accessTokenOverride = null, timeoutMs = 10000) {
+  const client = await getSupabaseClientAsync();
   const options = {
     body: { action, ...payload },
   };
   if (accessTokenOverride) {
     options.headers = { Authorization: `Bearer ${accessTokenOverride}` };
   }
-  const { data, error } = await client.functions.invoke(ADMIN_CONTROL_FUNCTION, options);
+  const { data, error } = await withTimeout(
+    client.functions.invoke(ADMIN_CONTROL_FUNCTION, options),
+    timeoutMs,
+    `Supabase request "${action}" timed out. Please retry.`,
+  );
   if (error) {
     const parsed = await parseEdgeFunctionError(error);
     const err = new Error(parsed.message);
@@ -233,6 +349,43 @@ async function invokeAdminControl(action, payload = {}, accessTokenOverride = nu
     throw err;
   }
   return data;
+}
+
+async function fetchBootstrapStatusFast(timeoutMs = 5500) {
+  // If mock or SDK is already available, use functions.invoke when offline tests mock it
+  if (typeof fetch !== "function" || getSupabaseFactorySync()) {
+    try {
+      const res = await invokeAdminControl("bootstrap-status", {}, null, timeoutMs);
+      const hasSa = Boolean(res.hasSuperAdmin);
+      writeAuthUiCache({ hasSuperAdmin: hasSa });
+      return hasSa;
+    } catch (err) {
+      if (typeof fetch !== "function") throw err;
+    }
+  }
+
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const resp = await fetch(`${SUPABASE_URL}/functions/v1/${ADMIN_CONTROL_FUNCTION}`, {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ action: "bootstrap-status" }),
+      signal: controller ? controller.signal : undefined,
+    });
+    const body = await resp.json().catch(() => null);
+    if (!resp.ok || !body || body.ok === false) {
+      throw new Error((body && body.error) || `Auth service status ${resp.status}`);
+    }
+    const hasSa = Boolean(body.hasSuperAdmin);
+    writeAuthUiCache({ hasSuperAdmin: hasSa });
+    return hasSa;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 function mapSupabaseLoginErrorMessage(rawMessage) {
@@ -253,8 +406,13 @@ function mapSupabaseLoginErrorMessage(rawMessage) {
 // SUPABASE AUTH & RBAC API (Also exported cleanly on window for verification)
 // -----------------------------------------------------------------------------
 async function hasAnySuperAdmin() {
-  const res = await invokeAdminControl("bootstrap-status");
-  return Boolean(res.hasSuperAdmin);
+  if (getSupabaseFactorySync()) {
+    const res = await invokeAdminControl("bootstrap-status");
+    const hasSa = Boolean(res.hasSuperAdmin);
+    writeAuthUiCache({ hasSuperAdmin: hasSa });
+    return hasSa;
+  }
+  return fetchBootstrapStatusFast();
 }
 
 async function setupInitialSuperAdmin({ name, email, password }) {
@@ -271,15 +429,19 @@ async function setupInitialSuperAdmin({ name, email, password }) {
     name: cleanName,
     email: cleanEmail,
     password: rawPass,
-  });
+  }, null, 15000);
 
   // Immediately sign in using real Supabase Auth session
   setRememberPreference(true);
-  const client = getSupabaseClient();
-  const { data: signInData, error: signInErr } = await client.auth.signInWithPassword({
-    email: cleanEmail,
-    password: rawPass,
-  });
+  const client = await getSupabaseClientAsync();
+  const { data: signInData, error: signInErr } = await withTimeout(
+    client.auth.signInWithPassword({
+      email: cleanEmail,
+      password: rawPass,
+    }),
+    12000,
+    "Login timed out. Please sign in manually.",
+  );
 
   if (signInErr || !signInData?.session) {
     throw new Error(signInErr?.message || "Super Admin created, but automatic login failed. Please sign in manually.");
@@ -289,9 +451,15 @@ async function setupInitialSuperAdmin({ name, email, password }) {
     "session-status",
     { recordLogin: true },
     signInData.session.access_token,
+    10000,
   );
   authCurrentUser = statusRes.profile || bootstrapRes.user;
   authSiteLockForAdmins = Boolean(statusRes.siteLockForAdmins);
+  writeAuthUiCache({
+    hasSuperAdmin: true,
+    profile: authCurrentUser,
+    siteLockForAdmins: authSiteLockForAdmins,
+  });
   return authCurrentUser;
 }
 
@@ -303,11 +471,15 @@ async function authenticateUserLogin(email, password, rememberMe = true) {
   }
 
   setRememberPreference(Boolean(rememberMe));
-  const client = getSupabaseClient();
-  const { data, error } = await client.auth.signInWithPassword({
-    email: cleanEmail,
-    password: rawPass,
-  });
+  const client = await getSupabaseClientAsync();
+  const { data, error } = await withTimeout(
+    client.auth.signInWithPassword({
+      email: cleanEmail,
+      password: rawPass,
+    }),
+    12000,
+    "Supabase sign-in timed out. Please try again.",
+  );
 
   if (error || !data?.session) {
     return { ok: false, error: mapSupabaseLoginErrorMessage(error?.message) };
@@ -318,9 +490,15 @@ async function authenticateUserLogin(email, password, rememberMe = true) {
       "session-status",
       { recordLogin: true },
       data.session.access_token,
+      10000,
     );
     authCurrentUser = statusRes.profile;
     authSiteLockForAdmins = Boolean(statusRes.siteLockForAdmins);
+    writeAuthUiCache({
+      hasSuperAdmin: true,
+      profile: authCurrentUser,
+      siteLockForAdmins: authSiteLockForAdmins,
+    });
     return { ok: true, user: statusRes.profile };
   } catch (err) {
     await safeLocalSignOut();
@@ -329,10 +507,11 @@ async function authenticateUserLogin(email, password, rememberMe = true) {
 }
 
 async function getValidatedCurrentUser(options = {}) {
-  const client = getSupabaseClient();
+  const client = await getSupabaseClientAsync();
   const { data, error } = await client.auth.getSession();
   if (error || !data?.session?.access_token) {
     authCurrentUser = null;
+    clearAuthUiProfileCache();
     return { valid: false, reason: null };
   }
 
@@ -341,6 +520,7 @@ async function getValidatedCurrentUser(options = {}) {
       "session-status",
       { recordLogin: Boolean(options.recordLogin) },
       data.session.access_token,
+      7000,
     );
     if (!statusRes.allowed || !statusRes.profile) {
       await safeLocalSignOut();
@@ -348,6 +528,11 @@ async function getValidatedCurrentUser(options = {}) {
     }
     authCurrentUser = statusRes.profile;
     authSiteLockForAdmins = Boolean(statusRes.siteLockForAdmins);
+    writeAuthUiCache({
+      hasSuperAdmin: true,
+      profile: authCurrentUser,
+      siteLockForAdmins: authSiteLockForAdmins,
+    });
     return {
       valid: true,
       user: statusRes.profile,
@@ -358,16 +543,21 @@ async function getValidatedCurrentUser(options = {}) {
       await safeLocalSignOut();
       return { valid: false, reason: err.message };
     }
-    // Preserve last known UI state only if transient network glitch? Wait: on initial load without cached user, fail closed!
-    return { valid: false, reason: err.message };
+    return { valid: false, reason: err.message, transient: true };
   }
 }
 
 async function safeLocalSignOut() {
   authSignOutInProgress = true;
+  clearAuthUiProfileCache();
   try {
-    const client = getSupabaseClient();
-    await client.auth.signOut({ scope: "local" }).catch(() => client.auth.signOut());
+    if (getSupabaseFactorySync()) {
+      const client = getSupabaseClient();
+      await client.auth.signOut({ scope: "local" }).catch(() => client.auth.signOut());
+    }
+    const tokenKey = `sb-${SUPABASE_PROJECT_REF}-auth-token`;
+    try { if (typeof localStorage !== "undefined") localStorage.removeItem(tokenKey); } catch {}
+    try { if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(tokenKey); } catch {}
   } catch {
     // Ignore cleanup errors
   } finally {
@@ -451,6 +641,7 @@ async function superAdminSetSiteLock(locked) {
   assertSuperAdminCaller();
   const res = await invokeAdminControl("set-site-lock", { locked: Boolean(locked) });
   authSiteLockForAdmins = Boolean(res.siteLockForAdmins);
+  writeAuthUiCache({ siteLockForAdmins: authSiteLockForAdmins });
   return authSiteLockForAdmins;
 }
 
@@ -469,10 +660,12 @@ async function superAdminUpdateSelf({ name, email, newPassword }) {
   const res = await invokeAdminControl("update-self", payload);
   authCurrentUser = res.superAdmin;
   authCachedSuperAdmin = res.superAdmin;
+  writeAuthUiCache({ profile: authCurrentUser, hasSuperAdmin: true });
 
   // Refresh browser JWT so updated email/metadata stay in sync
   try {
-    await getSupabaseClient().auth.refreshSession();
+    const client = await getSupabaseClientAsync();
+    await client.auth.refreshSession();
   } catch {}
   return res.superAdmin;
 }
@@ -486,7 +679,7 @@ async function updateOwnAccountPassword(currentPassword, newPassword) {
     throw new Error(`New password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
   }
 
-  const client = getSupabaseClient();
+  const client = await getSupabaseClientAsync();
   // Verify current password against Supabase Auth before updating
   const { error: verifyErr } = await client.auth.signInWithPassword({
     email: authCurrentUser.email,
@@ -719,9 +912,9 @@ function startSessionMonitor() {
   authMonitorIntervalId = setInterval(async () => {
     if (!authCurrentUser || (typeof document !== "undefined" && document.hidden)) return;
     const status = await getValidatedCurrentUser({ recordLogin: false });
-    if (!status.valid) {
+    if (!status.valid && !status.transient) {
       stopSessionMonitor();
-      lockWebsiteToLoginScreen("login", status.reason || "Session ended. Please sign in again.");
+      lockWebsiteToLoginScreen("login", status.reason || "Session ended. Please sign in again.", true);
     }
   }, 60000);
 }
@@ -1154,63 +1347,144 @@ function bindAuthUIListeners() {
   });
 }
 
-async function initAuthSystem() {
-  showCheckingBanner();
-  try {
-    if (!authInitialized) {
-      bindAuthUIListeners();
-      authInitialized = true;
-
+function attachSupabaseAuthListenerAsync() {
+  ensureSupabaseSdkLoaded(8000)
+    .then(() => {
       const client = getSupabaseClient();
       client.auth.onAuthStateChange((event) => {
         if (event === "SIGNED_OUT" && !authSignOutInProgress && authCurrentUser) {
           authCurrentUser = null;
+          clearAuthUiProfileCache();
           stopSessionMonitor();
           lockWebsiteToLoginScreen("login", "Signed out. Please sign in again.", true);
         }
       });
+    })
+    .catch(() => {});
+}
 
-      if (typeof document !== "undefined") {
-        document.addEventListener("visibilitychange", async () => {
-          if (!document.hidden && authCurrentUser) {
-            const check = await getValidatedCurrentUser({ recordLogin: false });
-            if (!check.valid) {
-              stopSessionMonitor();
-              lockWebsiteToLoginScreen("login", check.reason || "Access disabled or locked by Super Admin.", true);
-            }
-          }
-        });
+async function verifySessionInBackground() {
+  try {
+    const sessionCheck = await getValidatedCurrentUser({ recordLogin: false });
+    if (sessionCheck.valid && sessionCheck.user) {
+      unlockWebsiteForUser(sessionCheck.user);
+      return true;
+    }
+    // Only kick out on explicit revocation / invalid session, NOT temporary offline blip when cached session is fresh
+    if (!sessionCheck.transient) {
+      stopSessionMonitor();
+      const hasSa = readAuthUiCache()?.hasSuperAdmin !== false;
+      lockWebsiteToLoginScreen(hasSa ? "login" : "setup", sessionCheck.reason || "", hasSa);
+      return false;
+    }
+  } catch {
+    // Keep optimistic access if transient timeout while background-verifying
+  }
+  return true;
+}
+
+async function startFastAuthBoot() {
+  if (authBootStarted) return;
+  authBootStarted = true;
+
+  const uiCache = readAuthUiCache();
+  const rawSession = readRawLocalSupabaseSession();
+
+  // FAST PATH 1: User already signed in previously & cached profile is active (< 20ms unlock!)
+  if (
+    rawSession &&
+    uiCache?.profile &&
+    uiCache.profile.id === rawSession.user.id &&
+    uiCache.profile.status === "active" &&
+    (uiCache.profile.role === "superadmin" || !uiCache.siteLockForAdmins)
+  ) {
+    hideCheckingBanner();
+    unlockWebsiteForUser(uiCache.profile);
+    attachSupabaseAuthListenerAsync();
+    verifySessionInBackground();
+    return;
+  }
+
+  // FAST PATH 2: Signed out locally, and browser already knows Super Admin exists (< 20ms Sign-In screen!)
+  if (!rawSession && uiCache?.hasSuperAdmin === true) {
+    lockWebsiteToLoginScreen("login", "", true);
+    attachSupabaseAuthListenerAsync();
+    // Silent background double-check in case Super Admin was cleared remotely
+    fetchBootstrapStatusFast(5500)
+      .then((hasSa) => {
+        if (!hasSa && !authCurrentUser) {
+          lockWebsiteToLoginScreen("setup", "", false);
+        }
+      })
+      .catch(() => {});
+    return;
+  }
+
+  // PATH 3: Unknown / fresh session state -> resolve fast via fetch/session check with strict timeout
+  showCheckingBanner();
+  attachSupabaseAuthListenerAsync();
+
+  try {
+    if (rawSession) {
+      const sessionCheck = await getValidatedCurrentUser({ recordLogin: false });
+      if (sessionCheck.valid && sessionCheck.user) {
+        hideCheckingBanner();
+        unlockWebsiteForUser(sessionCheck.user);
+        return;
       }
     }
 
-    const sessionCheck = await getValidatedCurrentUser({ recordLogin: false });
-    if (sessionCheck.valid && sessionCheck.user) {
-      hideCheckingBanner();
-      unlockWebsiteForUser(sessionCheck.user);
-      return;
-    }
-
-    const hasSa = await hasAnySuperAdmin();
+    const hasSa = await fetchBootstrapStatusFast(5500);
     if (!hasSa) {
-      lockWebsiteToLoginScreen("setup", sessionCheck.reason || "", false);
+      lockWebsiteToLoginScreen("setup", "", false);
     } else {
-      lockWebsiteToLoginScreen("login", sessionCheck.reason || "", true);
+      lockWebsiteToLoginScreen("login", "", true);
     }
   } catch (err) {
     lockWebsiteToLoginScreen(
       "login",
-      `Could not reach Supabase Auth server (${err.message || "network error"}). Please refresh.`,
+      `Could not reach Supabase Auth server (${err.message || "network timeout"}). Click below or retry.`,
       false,
     );
   }
 }
 
+function bindDocumentAuthHandlersOnce() {
+  if (authListenersBound) return;
+  bindAuthUIListeners();
+  authListenersBound = true;
+
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", async () => {
+      if (!document.hidden && authCurrentUser) {
+        const check = await getValidatedCurrentUser({ recordLogin: false });
+        if (!check.valid && !check.transient) {
+          stopSessionMonitor();
+          lockWebsiteToLoginScreen("login", check.reason || "Access disabled or locked by Super Admin.", true);
+        }
+      }
+    });
+  }
+}
+
+async function initAuthSystem() {
+  bindDocumentAuthHandlersOnce();
+  await startFastAuthBoot();
+}
+
+// Run fast gate detection IMMEDIATELY when auth.js executes in a real browser
+// (all #auth-login-gate and header elements are already in DOM above this script tag!),
+// and bind modal listeners cleanly once modals at bottom finish parsing.
 if (typeof document !== "undefined") {
+  if (typeof document.getElementById === "function" && document.getElementById("auth-login-gate")) {
+    startFastAuthBoot();
+  }
   if (document.readyState === "interactive" || document.readyState === "complete") {
-    initAuthSystem();
+    bindDocumentAuthHandlersOnce();
   } else {
     document.addEventListener("DOMContentLoaded", () => {
-      initAuthSystem();
+      bindDocumentAuthHandlersOnce();
+      startFastAuthBoot();
     });
   }
 }

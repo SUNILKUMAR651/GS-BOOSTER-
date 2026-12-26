@@ -8,7 +8,9 @@
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   
-  <!-- Google Fonts: Multi-Weight Devanagari & English Exam Publication Fonts -->
+  <!-- Preconnect critical origins for faster Auth & Fonts -->
+  <link rel="preconnect" href="https://sryflxsgucmwnwzcltem.supabase.co" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;500;600;700;800&family=Hind:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Mukta:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Noto+Serif+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -26,8 +28,8 @@
     }
   </style>
 
-  <!-- Mammoth.js for client-side Word .docx to text parsing -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+  <!-- Mammoth.js for client-side Word .docx to text parsing (deferred so it never blocks auth boot) -->
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
 
   <script>
     tailwind.config = {
@@ -2952,12 +2954,12 @@
 
   <!-- Science 1000 One-Liners Dataset -->
   <script src="science_1000_data.js?v=20261226"></script>
-  <!-- Supabase JS v2 SDK (with automatic fallback CDN) -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onerror="(function(){var s=document.createElement('script');s.src='https://unpkg.com/@supabase/supabase-js@2';document.head.appendChild(s);})()"></script>
+  <!-- Supabase JS v2 SDK (non-blocking async load with automatic fallback CDN) -->
+  <script async src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onerror="(function(){var s=document.createElement('script');s.async=true;s.src='https://unpkg.com/@supabase/supabase-js@2';document.head.appendChild(s);})()"></script>
   <!-- Role-Based Login & Super Admin Controller (Supabase Auth + RLS) -->
-  <script src="auth.js?v=20261226c"></script>
+  <script src="auth.js?v=20261226d"></script>
   <!-- Application Logic -->
-  <script src="app.js?v=20261226e"></script>
+  <script defer src="app.js?v=20261226e"></script>
 
   <!-- Digital Board Fullscreen Presentation Modal -->
   <div id="slide-presentation-modal" class="slide-presentation-overlay hidden no-print">
