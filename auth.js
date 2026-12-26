@@ -578,6 +578,16 @@ async function restoreAuthBackupSnapshot(jsonText) {
 // -----------------------------------------------------------------------------
 // DOM UI CONTROLLER & ACCESS GATE
 // -----------------------------------------------------------------------------
+function hideCheckingBanner() {
+  if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
+  document.getElementById("auth-checking-banner")?.classList.add("hidden");
+}
+
+function showCheckingBanner() {
+  if (typeof document === "undefined" || typeof document.getElementById !== "function") return;
+  document.getElementById("auth-checking-banner")?.classList.remove("hidden");
+}
+
 function showAuthError(msg) {
   const banner = document.getElementById("auth-error-banner");
   const textEl = document.getElementById("auth-error-text");
@@ -608,13 +618,15 @@ function setAuthFormBusy(formId, busy, busyLabel) {
   }
 }
 
-function lockWebsiteToLoginScreen(mode = "login", optionalErrorMsg = "") {
+function lockWebsiteToLoginScreen(mode = "login", optionalErrorMsg = "", hasSuperAdminKnown = true) {
   const gate = document.getElementById("auth-login-gate");
   const setupForm = document.getElementById("form-superadmin-setup");
   const loginForm = document.getElementById("form-auth-login");
+  const switchWrap = document.getElementById("wrap-switch-to-setup");
   const titleEl = document.getElementById("auth-card-title");
   const subEl = document.getElementById("auth-card-subtitle");
 
+  hideCheckingBanner();
   document.body.classList.add("auth-locked");
   document.getElementById("superadmin-modal")?.classList.add("hidden");
   document.getElementById("admin-profile-modal")?.classList.add("hidden");
@@ -631,6 +643,13 @@ function lockWebsiteToLoginScreen(mode = "login", optionalErrorMsg = "") {
   } else {
     setupForm?.classList.add("hidden");
     loginForm?.classList.remove("hidden");
+    if (switchWrap) {
+      if (hasSuperAdminKnown === false) {
+        switchWrap.classList.remove("hidden");
+      } else {
+        switchWrap.classList.add("hidden");
+      }
+    }
     if (titleEl) titleEl.textContent = "Admin & Studio Sign In";
     if (subEl) {
       subEl.textContent = "Sign in with your Supabase-verified email and password to access EduPublish Studio.";
@@ -858,6 +877,14 @@ function bindAuthUIListeners() {
       if (!input) return;
       input.type = input.type === "password" ? "text" : "password";
     });
+  });
+
+  // Toggle between First-Time Setup & Sign In (when allowed)
+  document.getElementById("btn-switch-to-setup")?.addEventListener("click", () => {
+    lockWebsiteToLoginScreen("setup", "", false);
+  });
+  document.getElementById("btn-back-to-login")?.addEventListener("click", () => {
+    lockWebsiteToLoginScreen("login", "", false);
   });
 
   // 1. First-Time Super Admin Setup Submit
@@ -1128,60 +1155,62 @@ function bindAuthUIListeners() {
 }
 
 async function initAuthSystem() {
-  if (!authInitialized) {
-    bindAuthUIListeners();
-    authInitialized = true;
+  showCheckingBanner();
+  try {
+    if (!authInitialized) {
+      bindAuthUIListeners();
+      authInitialized = true;
 
-    try {
       const client = getSupabaseClient();
       client.auth.onAuthStateChange((event) => {
         if (event === "SIGNED_OUT" && !authSignOutInProgress && authCurrentUser) {
           authCurrentUser = null;
           stopSessionMonitor();
-          lockWebsiteToLoginScreen("login", "Signed out. Please sign in again.");
+          lockWebsiteToLoginScreen("login", "Signed out. Please sign in again.", true);
         }
       });
-    } catch (err) {
-      lockWebsiteToLoginScreen("login", err.message);
-      return;
-    }
 
-    if (typeof document !== "undefined") {
-      document.addEventListener("visibilitychange", async () => {
-        if (!document.hidden && authCurrentUser) {
-          const check = await getValidatedCurrentUser({ recordLogin: false });
-          if (!check.valid) {
-            stopSessionMonitor();
-            lockWebsiteToLoginScreen("login", check.reason || "Access disabled or locked by Super Admin.");
+      if (typeof document !== "undefined") {
+        document.addEventListener("visibilitychange", async () => {
+          if (!document.hidden && authCurrentUser) {
+            const check = await getValidatedCurrentUser({ recordLogin: false });
+            if (!check.valid) {
+              stopSessionMonitor();
+              lockWebsiteToLoginScreen("login", check.reason || "Access disabled or locked by Super Admin.", true);
+            }
           }
-        }
-      });
+        });
+      }
     }
-  }
 
-  try {
     const sessionCheck = await getValidatedCurrentUser({ recordLogin: false });
     if (sessionCheck.valid && sessionCheck.user) {
+      hideCheckingBanner();
       unlockWebsiteForUser(sessionCheck.user);
       return;
     }
 
     const hasSa = await hasAnySuperAdmin();
     if (!hasSa) {
-      lockWebsiteToLoginScreen("setup", sessionCheck.reason || "");
+      lockWebsiteToLoginScreen("setup", sessionCheck.reason || "", false);
     } else {
-      lockWebsiteToLoginScreen("login", sessionCheck.reason || "");
+      lockWebsiteToLoginScreen("login", sessionCheck.reason || "", true);
     }
   } catch (err) {
     lockWebsiteToLoginScreen(
       "login",
       `Could not reach Supabase Auth server (${err.message || "network error"}). Please refresh.`,
+      false,
     );
   }
 }
 
 if (typeof document !== "undefined") {
-  document.addEventListener("DOMContentLoaded", () => {
+  if (document.readyState === "interactive" || document.readyState === "complete") {
     initAuthSystem();
-  });
+  } else {
+    document.addEventListener("DOMContentLoaded", () => {
+      initAuthSystem();
+    });
+  }
 }

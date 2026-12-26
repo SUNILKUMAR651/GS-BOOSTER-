@@ -65,7 +65,11 @@ const requiredIds = [
   "profile-display-role",
   "form-own-password-update",
   "profile-current-pass",
-  "profile-new-pass"
+  "profile-new-pass",
+  "auth-checking-banner",
+  "wrap-switch-to-setup",
+  "btn-switch-to-setup",
+  "btn-back-to-login"
 ];
 
 for (const id of requiredIds) {
