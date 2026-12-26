@@ -77,7 +77,10 @@ for (const id of requiredIds) {
 }
 assert(html.includes("auth-locked"), "Body must start with auth-locked before login");
 assert(html.includes("@supabase/supabase-js@2"), "index.html must load Supabase JS SDK v2");
-assert(html.includes('src="auth.js?v='), "index.html must include auth.js script");
+assert(
+  html.includes('src="auth.js?v=') || html.includes('id="edupublish-auth-inline"'),
+  "index.html must include auth.js script or inline edupublish-auth-inline bundle"
+);
 assert(authJs.includes("https://sryflxsgucmwnwzcltem.supabase.co"), "auth.js must point to Supabase project");
 assert(authJs.includes("sb_publishable_"), "auth.js must use publishable key");
 
