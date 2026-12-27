@@ -1440,6 +1440,35 @@ sup {
   font-family: var(--book-font-family, var(--font-devanagari));
 }
 
+/* Native block flow when a column contains side-floated topic/question photos so multiple bullets wrap smoothly beside the photo */
+.book-col.has-float-media {
+  display: block;
+}
+
+.book-col.has-float-media .book-subhead-navy,
+.book-col.has-float-media .book-section-pill-wrap,
+.book-col.has-float-media .book-hindi-dot-pill,
+.book-col.has-float-media .book-hindi-striped-banner,
+.book-col.has-float-media .book-table-wrap {
+  clear: both;
+}
+
+.book-col.has-float-media .book-bullet-item,
+.book-col.has-float-media .book-numbered-item {
+  display: block;
+  overflow: visible;
+}
+
+.book-col.has-float-media .book-bullet-item .book-bullet-arrow,
+.book-col.has-float-media .book-numbered-item .book-numbered-badge {
+  margin-right: 4px;
+}
+
+.book-col.has-float-media .book-bullet-item > .flex-1,
+.book-col.has-float-media .book-numbered-item > .flex-1 {
+  display: inline;
+}
+
 .book-col-left {
   padding-right: 3mm;
 }
@@ -1664,26 +1693,66 @@ sup {
   min-width: 14px;
 }
 
-/* Inline Thumbnail Image (Beside Topic / Content) */
+/* Inline Thumbnail Image (Beside Topic / Content — crisp editorial float wrap) */
 .book-inline-thumbnail-wrapper {
   float: right;
-  margin: 2px 0 4px 8px;
-  border: 1px solid #cbd5e1;
-  border-radius: 4px;
-  padding: 2px;
+  margin: 2px 0 5px 8px;
+  border: none;
+  border-radius: 6px;
+  padding: 0;
   background-color: #ffffff;
-  max-width: 95px;
+  width: 124px;
+  max-width: 44%;
   text-align: center;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  overflow: hidden;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
+}
+
+.book-inline-thumbnail-wrapper.float-left {
+  float: left;
+  margin: 2px 8px 5px 0;
 }
 
 .book-inline-thumbnail-img {
-  max-height: 65px;
-  max-width: 90px;
-  object-fit: contain;
+  width: 100%;
+  max-height: 118px;
+  object-fit: cover;
   display: block;
   margin: 0 auto;
-  border-radius: 2px;
+  border-radius: 6px;
+}
+
+/* Multi-bullet Topic Float Photo (wraps heading + bullets beside image) */
+.book-topic-float-img {
+  float: right;
+  margin: 2px 0 5px 8px;
+  width: 126px;
+  max-width: 46%;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow: 0 2px 7px rgba(15, 23, 42, 0.18);
+  text-align: center;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.book-topic-float-img.float-left {
+  float: left;
+  margin: 2px 8px 5px 0;
+}
+
+.book-topic-float-img img {
+  width: 100%;
+  height: auto;
+  max-height: 145px;
+  object-fit: cover;
+  display: block;
+}
+
+.book-topic-float-img .book-inline-thumbnail-caption {
+  padding: 2px 4px;
+  background: #f8fafc;
 }
 
 .book-inline-thumbnail-caption {
@@ -1817,6 +1886,953 @@ sup {
   display: block;
   margin: 0 auto;
   border-radius: 3px;
+}
+
+/* ==========================================================================
+   COACHING NOTES CLASSIC THEME (10th SST / All-Subject Booklet Style)
+   ========================================================================== */
+
+.book-sheet.theme-coaching-classic .book-sheet-inner {
+  padding: 5.5mm 6.5mm 6.5mm 6.5mm;
+}
+
+.book-sheet.theme-coaching-classic .book-frame-box {
+  border: 2px solid #000000;
+}
+
+.book-sheet.theme-coaching-classic .book-header-bar {
+  background-color: var(--book-header-bg, #0c1854);
+  padding: 4.5px 12px;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+}
+
+.book-sheet.theme-coaching-classic .book-header-right {
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+
+.book-sheet.theme-coaching-classic .book-chapter-pill {
+  background: linear-gradient(180deg, #141e46 0%, #0b1120 100%);
+  color: #ffffff !important;
+  font-size: 15.5px;
+  font-weight: 900;
+  padding: 4px 22px;
+  border-radius: 8px;
+  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.35);
+  margin: 2.5mm auto 2.5mm auto;
+}
+
+.book-sheet.theme-coaching-classic .book-two-column-layout {
+  padding: 1.5mm 3.5mm 2.5mm 3.5mm;
+}
+
+.book-sheet.theme-coaching-classic .book-col-left {
+  padding-right: 2.8mm;
+}
+
+.book-sheet.theme-coaching-classic .book-col-right {
+  padding-left: 2.8mm;
+}
+
+.book-sheet.theme-coaching-classic .book-bullet-arrow {
+  color: #000000 !important;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.book-sheet.theme-coaching-classic .book-subhead-navy,
+.book-subhead-navy {
+  background: linear-gradient(90deg, #13136b 0%, #1e1b78 100%) !important;
+  color: #ffffff !important;
+  font-size: calc(var(--book-font-size, 11.5px) - 0.2px);
+  font-weight: 800;
+  line-height: 1.28;
+  padding: 2.2px 8px;
+  border-radius: 3px;
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 3.5px 0 2.5px 0;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+/* Centered Section Divider Pill (वस्तुनिष्ठ प्रश्न / लघु उत्तरीय प्रश्न / दीर्घ उत्तरीय प्रश्न) */
+.book-section-pill-wrap {
+  width: 100%;
+  text-align: center;
+  margin: 4.5px 0 3.5px 0;
+  break-inside: avoid;
+}
+
+.book-section-pill {
+  display: inline-block;
+  background: linear-gradient(180deg, #182552 0%, #0f172a 100%) !important;
+  color: #facc15 !important;
+  font-family: var(--book-font-family, var(--font-devanagari));
+  font-size: calc(var(--book-font-size, 11.5px) + 1.5px);
+  font-weight: 900;
+  padding: 3px 16px;
+  border-radius: 7px;
+  letter-spacing: 0.3px;
+  box-shadow: 0 2px 3px rgba(15, 23, 42, 0.25);
+  max-width: 96%;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+/* Coaching Objective & Subjective Q&A Styling */
+.book-sheet.theme-coaching-classic .book-qa-objective .book-qa-q,
+.book-qa-objective .book-qa-q {
+  color: #dc2626 !important;
+  font-weight: 700;
+  margin-bottom: 1px;
+  line-height: var(--book-line-height, 1.38);
+}
+
+.book-sheet.theme-coaching-classic .book-qa-objective .book-qa-a,
+.book-qa-objective .book-qa-a {
+  color: #7c2d12 !important;
+  font-weight: 700;
+  padding-left: 0;
+  border-left: none;
+  line-height: var(--book-line-height, 1.36);
+}
+
+.book-sheet.theme-coaching-classic .book-qa-objective .book-ans-label,
+.book-qa-objective .book-ans-label {
+  color: #9a3412 !important;
+  font-weight: 800;
+}
+
+.book-sheet.theme-coaching-classic .book-qa-subjective .book-qa-q,
+.book-qa-subjective .book-qa-q {
+  color: #dc2626 !important;
+  font-weight: 800;
+  margin-bottom: 1.5px;
+  line-height: var(--book-line-height, 1.38);
+}
+
+.book-sheet.theme-coaching-classic .book-qa-subjective .book-qa-a,
+.book-qa-subjective .book-qa-a {
+  color: #0f172a !important;
+  font-weight: var(--book-text-weight, 500);
+  padding-left: 0;
+  border-left: none;
+  line-height: var(--book-line-height, 1.38);
+}
+
+.book-sheet.theme-coaching-classic .book-qa-subjective .book-ans-label,
+.book-qa-subjective .book-ans-label {
+  color: #c2410c !important;
+  background-color: #ffedd5;
+  padding: 0 3px;
+  border-radius: 2px;
+  font-weight: 900;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.book-qa-objective .book-qa-q .book-red-text,
+.book-qa-subjective .book-qa-q .book-red-text {
+  color: #dc2626 !important;
+}
+
+.book-qa-objective .book-qa-q .book-exam-tag,
+.book-qa-subjective .book-qa-q .book-exam-tag {
+  color: #b91c1c !important;
+  font-weight: 800;
+}
+
+/* Bold Bottom-Right Page Number (Exact PDF Style) */
+.book-footer-pagenum-right {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 1.5px 4px 0 4px;
+  font-family: var(--book-font-family, var(--font-devanagari));
+  font-size: 11px;
+  font-weight: 900;
+  color: #000000;
+  background: transparent;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 12;
+}
+
+/* Bordered Data / Comparison Tables inside 2-Column Notes */
+.book-table-wrap {
+  width: 100%;
+  margin: 3.5px 0 4.5px 0;
+  overflow: hidden;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.book-data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--book-font-family, var(--font-devanagari));
+  font-size: calc(var(--book-font-size, 11.5px) - 1.2px);
+  line-height: 1.28;
+  color: #0f172a;
+  background-color: #ffffff;
+}
+
+.book-data-table thead th {
+  background-color: #141e46 !important;
+  color: #ffffff !important;
+  font-weight: 800;
+  text-align: center;
+  padding: 3px 4px;
+  border: 1px solid #0f172a;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.book-data-table tbody td {
+  padding: 2.5px 4px;
+  border: 1px solid #334155;
+  vertical-align: top;
+}
+
+.book-data-table tbody tr:nth-child(even) td {
+  background-color: #f8fafc !important;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.book-data-table tbody td:first-child {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+/* ==========================================================================
+   BUILT-IN COACHING COVER POSTER (FULL-PAGE A4 - PAGE 1)
+   ========================================================================== */
+.a4-coaching-cover-sheet {
+  width: 210mm !important;
+  height: 297mm !important;
+  min-height: 297mm !important;
+  max-height: 297mm !important;
+  padding: 8mm !important;
+  margin: 0 auto !important;
+  box-sizing: border-box !important;
+  background: #ffffff !important;
+  overflow: hidden !important;
+  position: relative !important;
+  page-break-after: always !important;
+  break-after: page !important;
+}
+
+.coaching-cover-canvas {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #cbd5e1;
+  background: radial-gradient(circle at 65% 22%, #ffffff 0%, #bae6fd 35%, #38bdf8 72%, #0284c7 100%) !important;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-family: var(--font-devanagari), 'Poppins', 'Inter', sans-serif;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.coaching-cover-body {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  position: relative;
+  z-index: 2;
+  padding: 10mm 8mm 0 8mm;
+  gap: 4mm;
+  min-height: 0;
+}
+
+.coaching-cover-photo-col {
+  width: 44%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.coaching-cover-photo-img {
+  width: 100%;
+  max-height: 210mm;
+  object-fit: cover;
+  object-position: top center;
+  border-radius: 10px 10px 0 0;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.25));
+}
+
+.coaching-cover-photo-placeholder {
+  width: 100%;
+  height: 185mm;
+  border: 2px dashed rgba(255, 255, 255, 0.85);
+  border-radius: 14px 14px 0 0;
+  background: rgba(255, 255, 255, 0.22);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #0c1854;
+  text-align: center;
+  padding: 12px;
+  font-weight: 800;
+  gap: 8px;
+}
+
+.coaching-cover-info-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: center;
+  padding-top: 2mm;
+}
+
+.coaching-cover-info-col.full-width {
+  width: 100%;
+  padding-top: 14mm;
+}
+
+.coaching-cover-emblem {
+  height: 30mm;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2mm;
+}
+
+.coaching-cover-emblem img {
+  max-height: 28mm;
+  max-width: 55mm;
+  object-fit: contain;
+  background: rgba(255, 255, 255, 0.9);
+  padding: 4px 10px;
+  border-radius: 10px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12);
+}
+
+.coaching-cover-institute {
+  font-size: 40px;
+  font-weight: 900;
+  color: #dc2626;
+  line-height: 1.05;
+  text-shadow: -2px -2px 0 #fff, 2px -2px 0 #fff, -2px 2px 0 #fff, 2px 2px 0 #fff, 0 5px 12px rgba(0, 0, 0, 0.25);
+  margin: 0;
+  letter-spacing: -0.5px;
+}
+
+.coaching-cover-subpill {
+  background: #0c1854 !important;
+  color: #facc15 !important;
+  font-size: 30px;
+  font-weight: 900;
+  font-style: italic;
+  padding: 4px 28px;
+  border-radius: 9999px;
+  border: 3px solid #ffffff;
+  box-shadow: 0 5px 14px rgba(12, 24, 84, 0.45);
+  margin: 4mm 0 4mm 0;
+  letter-spacing: 0.5px;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.coaching-cover-tagline {
+  background: #b91c1c !important;
+  color: #ffffff !important;
+  font-size: 16px;
+  font-weight: 800;
+  font-style: italic;
+  padding: 4px 24px;
+  border-radius: 4px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
+  margin-bottom: 6mm;
+  transform: rotate(-1.5deg);
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.coaching-cover-badge-box {
+  background: #ffffff;
+  border: 3px solid #0c1854;
+  border-radius: 18px;
+  padding: 10px 22px;
+  box-shadow: 0 8px 20px rgba(12, 24, 84, 0.22);
+  margin-bottom: 6mm;
+  width: 92%;
+  max-width: 96mm;
+}
+
+.coaching-cover-class {
+  font-size: 38px;
+  font-weight: 900;
+  color: #0c1854;
+  line-height: 1.1;
+  margin-bottom: 2px;
+}
+
+.coaching-cover-subject {
+  font-size: 34px;
+  font-weight: 900;
+  color: #dc2626;
+  line-height: 1.1;
+  text-shadow: 0 1px 0 #fde047, 1px 2px 0 #facc15;
+}
+
+.coaching-cover-features {
+  list-style: none;
+  padding: 0;
+  margin: 2mm 0 0 0;
+  width: 88%;
+  max-width: 88mm;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+
+.coaching-cover-features li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 20px;
+  font-weight: 900;
+  color: #0c1854;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.coaching-cover-check {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: #0c1854 !important;
+  color: #ffffff !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 900;
+  flex-shrink: 0;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.coaching-cover-footer {
+  position: relative;
+  z-index: 3;
+  background: #0c1854 !important;
+  padding: 14mm 7mm 7mm 7mm;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6mm;
+  border-top: 8px solid #facc15;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.coaching-cover-footer::before {
+  content: "";
+  position: absolute;
+  top: -14px;
+  left: 0;
+  right: 0;
+  height: 6px;
+  background: #dc2626 !important;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.coaching-cover-contact-card {
+  background: #fefce8 !important;
+  border: 3px solid #facc15;
+  border-radius: 16px;
+  padding: 8px 12px;
+  text-align: center;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.coaching-cover-contact-role {
+  font-size: 15px;
+  font-weight: 900;
+  color: #0c1854;
+  line-height: 1.15;
+}
+
+.coaching-cover-contact-name {
+  font-size: 26px;
+  font-weight: 900;
+  color: #dc2626;
+  line-height: 1.15;
+  margin: 2px 0 5px 0;
+}
+
+.coaching-cover-contact-phone {
+  display: inline-block;
+  background: #0c1854 !important;
+  color: #ffffff !important;
+  font-size: 16px;
+  font-weight: 900;
+  padding: 3px 14px;
+  border-radius: 9999px;
+  letter-spacing: 0.3px;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+/* ==========================================================================
+   HINDI SAHITYA NOTES THEME (Class 10th Hindi / Literature Booklet Style)
+   ========================================================================== */
+
+.book-sheet.theme-hindi-sahitya .book-sheet-inner {
+  padding: 0 0 0 0;
+}
+
+.book-sheet.theme-hindi-sahitya .book-frame-box {
+  border: none;
+  background-color: #ffffff;
+}
+
+/* Top Header: Navy Bar with Centered Yellow Plaque */
+.book-sheet.theme-hindi-sahitya .book-header-bar {
+  background-color: #131c63 !important;
+  padding: 0 14px;
+  height: 15mm;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 0.8px;
+  position: relative;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.book-sheet.theme-hindi-sahitya .book-header-bar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: #dc2626;
+}
+
+.book-hindi-header-plaque {
+  width: 96mm;
+  height: 12.5mm;
+  background: var(--book-plaque-bg, linear-gradient(180deg, #fde047 0%, #facc15 100%)) !important;
+  border: 2px solid #991b1b;
+  border-top: none;
+  border-radius: 0 0 11px 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--book-plaque-text, #131c63) !important;
+  font-family: var(--book-font-family, var(--font-devanagari));
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  padding: 0 10px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3), inset 0 2px 6px rgba(255, 255, 255, 0.45);
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.book-hindi-header-plaque::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 45%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0) 100%);
+  pointer-events: none;
+}
+
+.book-hindi-header-plaque span {
+  position: relative;
+  z-index: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.book-hindi-header-plaque.glow-soft span {
+  text-shadow: 0 0 6px rgba(255, 255, 255, 0.9), 0 0 12px rgba(250, 204, 21, 0.75), 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.book-hindi-header-plaque.glow-neon span {
+  text-shadow: 0 0 5px #ffffff, 0 0 11px #fff7ed, 0 0 18px rgba(250, 204, 21, 0.95), 0 0 26px rgba(249, 115, 22, 0.85);
+}
+
+.book-hindi-header-plaque.glow-neon {
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.65), 0 3px 10px rgba(0, 0, 0, 0.35), inset 0 0 10px rgba(255, 255, 255, 0.45);
+}
+
+.book-hindi-header-plaque.glow-emboss span {
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.65), 0 2px 3px rgba(0, 0, 0, 0.4), 0 4px 8px rgba(0, 0, 0, 0.2);
+}
+
+.book-hindi-header-plaque.glow-none span {
+  text-shadow: none;
+}
+
+/* Full-Width Hindi Chapter Opening Banner (अध्याय 01 >> Title | (विधा) Author) */
+.book-hindi-chapter-banner {
+  margin: 3.5mm 6mm 2.5mm 6mm;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  background: linear-gradient(90deg, #334155 0%, #1e293b 70%, #0f172a 100%) !important;
+  border-radius: 9999px 6px 6px 9999px;
+  padding: 2mm 3mm 2mm 2mm;
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.28);
+  position: relative;
+  z-index: 12;
+  flex-shrink: 0;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.book-hindi-ch-num {
+  width: 16mm;
+  height: 16mm;
+  border-radius: 9999px;
+  background: #ffffff !important;
+  border: 3px solid #1e293b;
+  color: #0f172a;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 1.05;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.book-hindi-ch-num span:first-child {
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.book-hindi-ch-num span:last-child {
+  font-size: 17px;
+  font-weight: 900;
+}
+
+.book-hindi-ch-arrows {
+  color: #ffffff;
+  font-size: 20px;
+  font-weight: 900;
+  padding: 0 3mm 0 2.5mm;
+  letter-spacing: -2px;
+  flex-shrink: 0;
+}
+
+.book-hindi-ch-title-wrap {
+  flex: 1;
+  background: #ffffff !important;
+  color: #0f172a;
+  border-radius: 4px;
+  padding: 3px 10px;
+  font-size: 18px;
+  font-weight: 900;
+  text-align: center;
+  line-height: 1.18;
+  min-width: 0;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.book-hindi-ch-author-wrap {
+  min-width: 34mm;
+  text-align: right;
+  padding: 0 2mm 0 3.5mm;
+  color: #ffffff;
+  flex-shrink: 0;
+  line-height: 1.2;
+}
+
+.book-hindi-ch-genre {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.book-hindi-ch-author {
+  font-size: 13px;
+  font-weight: 900;
+  color: #ffffff;
+  border-top: 1px solid rgba(255, 255, 255, 0.45);
+  margin-top: 1px;
+  padding-top: 1px;
+}
+
+.book-sheet.theme-hindi-sahitya .book-two-column-layout {
+  padding: 2mm 5mm 3mm 5mm;
+}
+
+.book-sheet.theme-hindi-sahitya .book-col-left {
+  padding-right: 3mm;
+}
+
+.book-sheet.theme-hindi-sahitya .book-col-right {
+  padding-left: 3mm;
+}
+
+/* Red Zig-Zag Center Divider (Exact Hindi PDF Match) */
+.book-col-divider.divider-zigzag {
+  width: 6px;
+  background: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='12' viewBox='0 0 6 12'%3E%3Cpath d='M3 0 L5.5 3 L3 6 L0.5 9 L3 12' fill='none' stroke='%23dc2626' stroke-width='1.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: repeat-y;
+  background-position: center;
+  flex-shrink: 0;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+/* Rounded Pill Banner with Side White Dots (लेखक परिचय / कवि परिचय / महत्वपूर्ण बिंदु) */
+.book-hindi-dot-pill {
+  background: #1e293b !important;
+  color: #ffffff !important;
+  font-family: var(--book-font-family, var(--font-devanagari));
+  font-size: calc(var(--book-font-size, 11.5px) + 1px);
+  font-weight: 900;
+  text-align: center;
+  padding: 2.5px 18px;
+  border-radius: 9999px;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 3.5px 0 3px 0;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.book-hindi-dot-pill::before,
+.book-hindi-dot-pill::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: #ffffff;
+  flex-shrink: 0;
+}
+
+/* Diagonal Striped Section Divider Banner (सारांश / लघु उत्तरीय प्रश्न-उत्तर / One Liner प्रश्न-उत्तर) */
+.book-hindi-striped-banner {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 4.5px 0 3px 0;
+  padding: 2px 8px;
+  box-sizing: border-box;
+  border-top: 1.2px solid #94a3b8;
+  border-bottom: 1.2px solid #94a3b8;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #dcfce7 0%, #ffffff 22%, #ffffff 78%, #e0f2fe 100%) !important;
+  break-inside: avoid;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.book-hindi-striped-banner .stripe-bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(
+    -55deg,
+    #15803d,
+    #15803d 4px,
+    transparent 4px,
+    transparent 8px
+  ) !important;
+  opacity: 0.72;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.book-hindi-striped-banner.stripe-blue .stripe-bar {
+  background: repeating-linear-gradient(
+    -55deg,
+    #0369a1,
+    #0369a1 4px,
+    transparent 4px,
+    transparent 8px
+  ) !important;
+}
+
+.book-hindi-striped-banner .stripe-label {
+  font-family: var(--book-font-family, var(--font-devanagari));
+  font-size: calc(var(--book-font-size, 11.5px) + 1.5px);
+  font-weight: 900;
+  color: #0f172a;
+  white-space: nowrap;
+  padding: 0 4px;
+}
+
+/* Hindi Summary Callout Box (सारांश) */
+.book-hindi-summary-box {
+  background: #f7fee7 !important;
+  border: 1.5px solid #4d7c0f;
+  border-radius: 8px;
+  padding: 6px 8px;
+  margin: 2px 0 4px 0;
+  font-family: var(--book-font-family, var(--font-devanagari));
+  font-size: var(--book-font-size, 11.5px);
+  line-height: 1.44;
+  color: #1e293b;
+  text-align: justify;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+/* Compact Dark Navy Label (शिक्षा :- / प्रमुख रचनाएँ :- / विशेष :-) */
+.book-sheet.theme-hindi-sahitya .book-subhead-hindi {
+  display: inline-block;
+  background: #1e3a5f !important;
+  color: #ffffff !important;
+  font-size: calc(var(--book-font-size, 11.5px) - 0.5px);
+  font-weight: 800;
+  padding: 1.5px 7px;
+  border-radius: 2px;
+  margin: 3.5px 0 2px 0;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+/* One-Liner Q&A (Blue question — Crimson/Magenta bold answer) */
+.book-hindi-oneliner {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  margin-bottom: 2.5px;
+  font-family: var(--book-font-family, var(--font-devanagari));
+  font-size: var(--book-font-size, 11.5px);
+  line-height: 1.36;
+  break-inside: avoid;
+}
+
+.book-hindi-oneliner-num {
+  color: #1e3a8a !important;
+  font-weight: 900;
+  flex-shrink: 0;
+  min-width: 16px;
+}
+
+.book-hindi-oneliner-q {
+  color: #1e3a8a !important;
+  font-weight: 700;
+}
+
+.book-hindi-oneliner-ans {
+  color: #be123c !important;
+  font-weight: 900;
+}
+
+/* Bullet color inside Hindi Sahitya theme */
+.book-sheet.theme-hindi-sahitya .book-bullet-arrow {
+  color: #1d4ed8 !important;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+/* Hindi Subjective Q&A (Blue/Red Question + Highlighted Orange उत्तर-) */
+.book-sheet.theme-hindi-sahitya .book-qa-subjective .book-qa-q {
+  color: #1d4ed8 !important;
+  font-weight: 800;
+}
+
+.book-sheet.theme-hindi-sahitya .book-qa-subjective .book-ans-label {
+  background: #fef3c7 !important;
+  color: #b45309 !important;
+  padding: 0 3px;
+  border-radius: 2px;
+  font-weight: 900;
+}
+
+/* Motivational Quote Card (●━━ ■■■ ━━● + Cream Rounded Box) */
+.book-hindi-quote-wrap {
+  margin: 5px 0 4px 0;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  width: 100%;
+}
+
+.book-hindi-quote-rule {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-bottom: 3px;
+  color: #000000;
+  font-size: 9px;
+}
+
+.book-hindi-quote-rule::before,
+.book-hindi-quote-rule::after {
+  content: "";
+  width: 24%;
+  height: 2px;
+  background: #0f172a;
+}
+
+.book-hindi-quote-card {
+  background: linear-gradient(135deg, #fef9c3 0%, #fefce8 100%) !important;
+  border: 2px solid #0f172a;
+  border-radius: 16px 4px 16px 4px;
+  padding: 8px 14px;
+  text-align: center;
+  font-family: var(--book-font-family, var(--font-devanagari));
+  font-size: calc(var(--book-font-size, 11.5px) + 0.5px);
+  font-weight: 800;
+  line-height: 1.5;
+  color: #0f172a;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.12);
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+/* Bottom Red → Blue Gradient Ribbon (Exact Hindi PDF Footer) */
+.book-footer-hindi-ribbon {
+  height: 8mm;
+  width: 100%;
+  background: linear-gradient(90deg, #dc2626 0%, #dc2626 24%, #1e1b8b 62%, #0000b8 100%) !important;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 10mm;
+  color: #ffffff;
+  font-family: var(--book-font-family, var(--font-devanagari));
+  font-size: 11px;
+  font-weight: 900;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 12;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
 }
 
 /* Reading Comprehension / Passage Box */

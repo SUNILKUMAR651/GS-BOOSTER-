@@ -897,6 +897,167 @@ const SAMPLE_BOOK_DATASET = `# 1. अर्थव्यवस्था एवं
 उत्तर :- मिश्रित अर्थव्यवस्था वह अर्थव्यवस्था है जहां उत्पादन के साधनों का स्वामित्व एवं संचालन निजी तथा सार्वजनिक (सरकार) दोनों क्षेत्रों के पास संयुक्त रूप से होता है। भारत ने तीव्र आर्थिक विकास और सामाजिक न्याय दोनों को साधने हेतु इसे अपनाया।`;
 
 const SAMPLE_BOOK_DATASETS = {
+  coaching_history: {
+    label: "Coaching Notes (10th SST Style)",
+    className: "Class10th",
+    batchTag: "",
+    subjectName: "HISTORY",
+    chapterTitle: "1. यूरोप में राष्ट्रवाद",
+    headerBgColor: "#0c1854",
+    watermarkText: "DIVYA JYOTI COACHING CENTRE",
+    footerLeftText: "Class - 10th Social Science",
+    footerRightText: "COACHING NOTES",
+    layoutTheme: "coaching-classic",
+    pillTheme: "navy",
+    bulletStyle: "★",
+    colDivider: "none",
+    showHeaderCenter: false,
+    footerStyle: "pagenum-right",
+    enableCoverPoster: true,
+    coverSubject: "Social Science",
+    coverClass: "Class - 10",
+    content: `⇒ यूरोप :-
+★ यूरोप एक महादेश है।
+★ यूरोप महादेश में इटली, जर्मनी, यूनान, ऑस्ट्रिया, पोलैंड, हंगरी, इंग्लैंड, बोहेमिया आदि देश आते हैं।
+
+⇒ राष्ट्रवाद :-
+★ राष्ट्र के प्रति प्रेम की भावना को राष्ट्रवाद कहते हैं।
+★ राष्ट्रवाद एक ऐसी भावना है जो किसी भौगोलिक, सांस्कृतिक या सामाजिक परिवेश में रहने वाले लोगों में एकता का वाहक बनती है।
+
+⇒ यूरोप में राष्ट्रवाद के उदय के कारण :-
+(i) निरंकुश शासन व्यवस्था
+(ii) यूरोप में पुनर्जागरण
+(iii) 1789 की फ्रांसीसी क्रांति
+(iv) नेपोलियन का आक्रमण
+
+⇒ 1789 की फ्रांसीसी क्रांति :-
+★ 1774 में लुई 16वाँ फ्रांस का शासक बना।
+★ लुई 16वाँ बूर्बो राजवंश का राजा था।
+★ 1789 की फ्रांसीसी क्रांति लुई 16वाँ शासन काल में हुई थी।
+नोट :- फ्रांस में गणतंत्रवादियों का नेता लामार्टिन एवं सुधारवादियों का नेता लुई ब्लॉ था।
+
+⇒ मेटरनिख युग (1815 – 1848) :-
+★ मेटरनिख ऑस्ट्रिया के चांसलर थे।
+★ 1815 – 1848 तक मेटरनिख ने यूरोप की राजनीति में महत्वपूर्ण भूमिका निभाई।
+★ मेटरनिख ने कहा "यदि फ्रांस छींकता है तो पूरे यूरोप को जुकाम हो जाता है।"
+
+⇒ इटली के प्रमुख राज्यों की तुलना :-
+| राज्य | शासक वंश | मुख्य विशेषता |
+| --- | --- | --- |
+| सार्डिनिया-पीडमॉन्ट | सेवोई | एकीकरण का नेतृत्व |
+| लोम्बार्डी-वेनेशिया | ऑस्ट्रिया | विदेशी नियंत्रण |
+| सिसली-नेपल्स | बूर्बो | दक्षिणी राज्य |
+| परमा-मोडेना-टस्कनी | हैब्सवर्ग | मध्य इटली के राज्य |
+
+वस्तुनिष्ठ प्रश्न
+
+1. रूस ने ब्रेस्टलिटोवस्क की संधि किससे की ? [2026]
+उत्तर:- जर्मनी
+
+2. ग्रेगोरियन कैलेंडर, जूलियन कैलेंडर से कितने दिन आगे चलता है ? [2026]
+उत्तर:- 13 दिन
+
+3. निम्नलिखित में से किसे समाजवादियों की बाइबिल कहा जाता है ? [2026]
+उत्तर:- दास-कैपिटल
+
+4. 'युद्ध और शांति (War and Peace)' पुस्तक किसने लिखी? [2014AII, 2019AI, 2021AI]
+उत्तर:- टॉलस्टाय
+
+5. कार्ल मार्क्स का जन्म कहाँ हुआ था ? [2011A, 2019AI, 2020AII]
+उत्तर:- जर्मनी
+
+6. बोल्शेविक क्रांति कब हुई? [2012A, 2018AI, 2020A1]
+उत्तर:- नवंबर, 1917
+
+लघु उत्तरीय प्रश्न :-
+
+1. राष्ट्रवाद क्या है ? [2023A, 2018A]
+उत्तर:- राष्ट्रवाद किसी भौगोलिक, सांस्कृतिक या सामाजिक परिवेश में रहने वाले लोगों में राष्ट्र के प्रति प्रेम, निष्ठा और एकता की भावना है।
+
+2. समोच्च कृषि से आप क्या समझते हैं ? [2025]
+उत्तर:- पहाड़ी क्षेत्रों में मृदा अपरदन को रोकने के लिए वृत्ताकार रूप में खेत की जुताई की जाती है। इसे ही समोच्च कृषि के नाम से जाना जाता है।
+
+3. 1848 ई० की फ्रांसीसी क्रांति के कारण लिखिए। [2021A, 2019A]
+उत्तर:- लुई फिलिप की असफल विदेश नीति, बढ़ती बेरोजगारी, भुखमरी एवं मध्यम वर्ग द्वारा सुधारों की मांग इस क्रांति के मुख्य कारण थे।
+
+दीर्घ उत्तरीय प्रश्न :-
+
+1. यूरोप में राष्ट्रवाद के उदय में नेपोलियन बोनापार्ट की भूमिका का वर्णन कीजिए। [2024AI]
+उत्तर:- नेपोलियन ने 1804 ई० में नागरिक संहिता लागू की, जिससे जन्म पर आधारित विशेषाधिकार समाप्त हुए और कानून के सामने समानता स्थापित हुई। उन्होंने सामंती व्यवस्था का अंत किया, यातायात व संचार व्यवस्था में सुधार किया तथा इटली व जर्मनी को नए प्रशासनिक ढाँचों में संगठित कर राष्ट्रीय चेतना को गति प्रदान की।`
+  },
+  coaching_hindi: {
+    label: "Hindi Sahitya Master (10th Hindi Style)",
+    className: "Class 10th",
+    batchTag: "",
+    subjectName: "HINDI",
+    chapterTitle: "01 | श्रम विभाजन और जाति प्रथा | निबंध | भीमराव अंबेडकर",
+    headerBgColor: "#131c63",
+    watermarkText: "DIVYA JYOTI COACHING CENTRE",
+    footerLeftText: "HINDI",
+    footerRightText: "Class 10th",
+    layoutTheme: "hindi-sahitya",
+    pillTheme: "navy",
+    bulletStyle: "➲",
+    colDivider: "zigzag",
+    showHeaderCenter: false,
+    footerStyle: "hindi-ribbon",
+    enableCoverPoster: true,
+    coverSubject: "Hindi",
+    coverClass: "Class - 10",
+    content: `लेखक परिचय
+➲ लेखक : बाबा साहेब भीमराव अंबेडकर
+➲ जन्म : 14 अप्रैल 1891 ई०
+➲ जन्म-स्थान : महू, मध्यप्रदेश (एक दलित परिवार में)
+➲ निधन : दिसंबर 1956 ई०, दिल्ली
+➲ उपाधि : मानव मुक्ति के पुरोधा, भारतीय संविधान के निर्माता
+
+शिक्षा :-
+(i) प्राथमिक शिक्षा के बाद बड़ौदा नरेश के प्रोत्साहन पर उच्चतर शिक्षा के लिए न्यूयॉर्क (अमेरिका) गए।
+(ii) फिर वहाँ से लंदन (इंग्लैंड) गए।
+(iii) संस्कृत का धार्मिक, पौराणिक और पूरा वैदिक वाङ्मय अनुवाद के जरिये पढ़ा।
+
+प्रमुख रचनाएँ एवं भाषण :-
+(i) द कास्ट्स इन इंडिया : देयर मैकेनिज्म, जेनेसिस एंड डेवलपमेंट
+(ii) द अनटचेबल्स, हू आर दे
+(iii) हू आर शूद्राज
+(iv) एनीहिलेशन ऑफ कास्ट
+
+विशेष :-
+(i) हिंदी में उनका संपूर्ण वाङ्मय भारत सरकार के कल्याण मंत्रालय से 'बाबा साहब अंबेडकर संपूर्ण वाङ्मय' नाम से 21 खंडों में प्रकाशित है।
+
+महत्वपूर्ण बिंदु
+➲ श्रम विभाजन और जाति प्रथा पाठ की विधा निबंध है।
+➲ इसके लेखक बाबा साहब भीमराव अंबेडकर हैं।
+➲ अंबेडकर का जन्म 14 अप्रैल 1891 ई० को महू (मध्यप्रदेश) में एक दलित परिवार में हुआ था।
+➲ अंबेडकर को "मानव मुक्ति का पुरोधा" कहा जाता है; वे अपने समय के सबसे सुपठित जनों में से एक थे।
+➲ जाति प्रथा श्रम विभाजन के साथ-साथ श्रमिक-विभाजन भी करती है।
+➲ लेखक का आदर्श समाज स्वतंत्रता, समता और भ्रातृत्व (भाईचारे) पर आधारित होगा।
+➲ भाईचारे का वास्तविक रूप दूध-पानी के मिश्रण की तरह है, और इसी का दूसरा नाम लोकतंत्र है।
+
+सारांश
+'श्रम विभाजन और जाति प्रथा' पाठ के लेखक बाबा साहेब भीमराव अंबेडकर हैं। यह पाठ उनके प्रसिद्ध भाषण 'एनीहिलेशन ऑफ कास्ट' के हिंदी रूपांतर 'जाति-भेद का उच्छेद' से लिया गया है। लेखक कहते हैं कि यह विडंबना की बात है कि आज के युग में भी जातिवाद के पोषकों की कमी नहीं है। लेखक स्पष्ट करते हैं कि जाति प्रथा केवल श्रम विभाजन ही नहीं, बल्कि श्रमिक-विभाजन भी करती है और श्रमिकों को ऊँच-नीच में बाँट देती है। अंत में लेखक बताते हैं कि उनका आदर्श समाज स्वतंत्रता, समता और भ्रातृत्व पर आधारित होगा, जिसमें भाईचारा दूध-पानी के मिश्रण की तरह होगा। यही सच्चा लोकतंत्र है।
+
+लघु उत्तरीय प्रश्न-उत्तर
+
+1. लेखक किस विडंबना की बात करते हैं? विडंबना का स्वरूप क्या है? [2020]
+उत्तर- लेखक के अनुसार विडंबना यह है कि इस आधुनिक युग में भी "जातिवाद" के पोषकों की कमी नहीं है। विडंबना का स्वरूप यह है कि जाति प्रथा को श्रम विभाजन का ही रूप बताकर सही ठहराया जाता है।
+
+2. जातिवाद के पोषक उसके पक्ष में क्या तर्क देते हैं? [2014]
+उत्तर- जातिवाद के पोषक कहते हैं कि आधुनिक सभ्य समाज कार्य-कुशलता के लिए श्रम विभाजन को आवश्यक मानता है और जाति प्रथा श्रम विभाजन का ही दूसरा रूप है, इसलिए इसमें कोई बुराई नहीं है।
+
+One Liner प्रश्न-उत्तर
+
+1. श्रम विभाजन और जाति प्रथा पाठ की विधा क्या है? — निबंध।
+2. श्रम विभाजन और जाति प्रथा के लेखक कौन हैं? — भीमराव अंबेडकर।
+3. भीमराव अंबेडकर का जन्म कब हुआ था? — 14 अप्रैल 1891 ई०।
+4. भीमराव अंबेडकर का जन्म कहाँ हुआ था? — महू, मध्यप्रदेश।
+5. "मानव मुक्ति का पुरोधा" किसे कहा जाता है? — भीमराव अंबेडकर को।
+6. अंबेडकर का संपूर्ण वाङ्मय कितने खंडों में प्रकाशित है? — 21 खंडों में।
+7. भारत में बेरोजगारी का प्रमुख व प्रत्यक्ष कारण क्या है? — जाति प्रथा।
+8. भाईचारे का दूसरा नाम क्या है? — लोकतंत्र।
+
+[QUOTE] साहस अगर एक बार भी किया जाए, तो वह सदा के लिए गिना जाता है।`
+  },
   economics: {
     label: "अर्थशास्त्र (Economics)",
     className: "Class – 10th",
@@ -1244,6 +1405,23 @@ const DEFAULT_STATE = {
     bulletStyle: "➢",
     colDivider: "solid",
     outerFrame: "single",
+    layoutTheme: "default",
+    showHeaderCenter: true,
+    footerStyle: "classic-3col",
+    coverPoster: {
+      enabled: false,
+      instituteName: "Divya Jyoti",
+      subLabel: "Coaching",
+      tagline: "Learn... Practice... Excel...",
+      className: "Class - 10",
+      subjectName: "Social Science",
+      features: "Concept Clarity, Regular Test, Expert Guidance, 100% Success",
+      director1Name: "Director Name",
+      director1Phone: "Mo- 9876543210",
+      director2Name: "Co-director Name",
+      director2Phone: "Mob- 9876543211",
+      directorPhoto: ""
+    },
     footerLeftText: "Class - 10th Economics Notes",
     footerRightText: "JEE-FORM STUDY POINT",
     rawBookContent: SAMPLE_BOOK_DATASET,
@@ -4380,7 +4558,7 @@ function renderMcqDocument(renderModeOverride) {
       const ansPageEl = createDedicatedAnswerKeyPageElement(startPageNum + questionPagesCount, bookletAckHtml || standardAckHtml);
       container.appendChild(ansPageEl);
     }
-  } else if (topPhotos.length === 0 && bottomPhotos.length === 0) {
+  } else if (!hasAutoCover && topPhotos.length === 0 && bottomPhotos.length === 0) {
     container.innerHTML = `
       <div class="a4-sheet" style="justify-content: center; align-items: center; text-align: center; color: #94a3b8; font-family: var(--font-ui);">
         <div class="p-8">
@@ -6562,11 +6740,19 @@ function renderBookDocument() {
   document.documentElement.style.setProperty("--book-answer-weight", appState.book.answerWeight || "800");
   document.documentElement.style.setProperty("--book-header-bg", appState.book.headerBgColor || "#0b2545");
   document.documentElement.style.setProperty("--book-highlight-color", appState.book.highlightColor || "#ffff00");
+  document.documentElement.style.setProperty("--book-plaque-bg", appState.book.plaqueBgColor || "#facc15");
+  document.documentElement.style.setProperty("--book-plaque-text", appState.book.plaqueTextColor || "#131c63");
 
   container.innerHTML = "";
 
   const topPhotos = (appState.fullA4Photos && appState.fullA4Photos.topPages) || [];
   const bottomPhotos = (appState.fullA4Photos && appState.fullA4Photos.bottomPages) || [];
+  const hasAutoCover = Boolean(appState.book.coverPoster && appState.book.coverPoster.enabled);
+
+  // 0. Render Built-in Editable Coaching Cover Poster (Page 1 - 10th SST Style)
+  if (hasAutoCover) {
+    container.appendChild(createCoachingCoverPosterElement(appState.book.coverPoster));
+  }
 
   // 1. Render Top Full A4 Poster Pages (Front Cover / Title Poster - Image 2)
   topPhotos.forEach((photo, idx) => {
@@ -6588,7 +6774,7 @@ function renderBookDocument() {
       const pageElement = createBookA4PageElement(pageChunk, currentPageNum, bookPagesCount, isLast, items, pageIdx);
       container.appendChild(pageElement);
     }
-  } else if (topPhotos.length === 0 && bottomPhotos.length === 0) {
+  } else if (!hasAutoCover && topPhotos.length === 0 && bottomPhotos.length === 0) {
     container.innerHTML = `
       <div class="a4-sheet" style="justify-content: center; align-items: center; text-align: center; color: #94a3b8; font-family: var(--font-ui);">
         <div class="p-8">
@@ -6605,9 +6791,71 @@ function renderBookDocument() {
     container.appendChild(createFullPagePhotoElement(photo, `Back Cover / Bottom Poster #${idx + 1}`));
   });
 
-  const grandTotal = topPhotos.length + bookPagesCount + bottomPhotos.length;
+  const grandTotal = (hasAutoCover ? 1 : 0) + topPhotos.length + bookPagesCount + bottomPhotos.length;
   updateStatisticsBadge(items.length, grandTotal);
   applyZoomScale();
+}
+
+/**
+ * Creates a full-page editable Coaching Cover Poster (A4 Page 1 - 10th SST Style)
+ */
+function createCoachingCoverPosterElement(cover) {
+  const c = cover || {};
+  const sheet = document.createElement("div");
+  sheet.className = "a4-sheet a4-coaching-cover-sheet";
+
+  const featuresList = String(c.features || "Concept Clarity, Regular Test, Expert Guidance, 100% Success")
+    .split(",")
+    .map((f) => f.trim())
+    .filter(Boolean)
+    .slice(0, 6);
+
+  const logoSrc = (appState.book && appState.book.instituteLogo) || appState.instituteLogo || "";
+  const emblemHtml = logoSrc
+    ? `<img src="${logoSrc}" alt="Coaching Logo">`
+    : `<svg width="96" height="54" viewBox="0 0 120 68" fill="none" xmlns="http://www.w3.org/2000/svg">
+         <path d="M60 8L63 22L77 12L69 26L87 24L72 34L91 40L72 42L60 44L48 42L29 40L48 34L33 24L51 26L43 12L57 22L60 8Z" fill="#facc15" stroke="#eab308" stroke-width="1"/>
+         <path d="M60 46C42 36 22 36 10 42L14 60C26 54 44 54 60 62C76 54 94 54 106 60L110 42C98 36 78 36 60 46Z" fill="#0c1854" stroke="#ffffff" stroke-width="2.5"/>
+         <path d="M60 46V62" stroke="#facc15" stroke-width="2.5"/>
+       </svg>`;
+
+  const photoHtml = c.directorPhoto
+    ? `<div class="coaching-cover-photo-col"><img src="${c.directorPhoto}" class="coaching-cover-photo-img" alt="Director Photo"></div>`
+    : `<div class="coaching-cover-photo-col"><div class="coaching-cover-photo-placeholder"><div style="font-size:36px;">📸</div><div style="font-size:15px;">Upload Director Photo</div><div style="font-size:11px;font-weight:600;opacity:0.85;">Tab: Cover &amp; End Photos</div></div></div>`;
+
+  sheet.innerHTML = `
+    <div class="coaching-cover-canvas">
+      <div class="coaching-cover-body">
+        ${photoHtml}
+        <div class="coaching-cover-info-col">
+          <div class="coaching-cover-emblem">${emblemHtml}</div>
+          <h1 class="coaching-cover-institute">${escapeHtml(c.instituteName || "Your Institute")}</h1>
+          ${c.subLabel ? `<div class="coaching-cover-subpill">${escapeHtml(c.subLabel)}</div>` : ""}
+          ${c.tagline ? `<div class="coaching-cover-tagline">${escapeHtml(c.tagline)}</div>` : ""}
+          <div class="coaching-cover-badge-box">
+            <div class="coaching-cover-class">${escapeHtml(c.className || "Class - 10")}</div>
+            <div class="coaching-cover-subject">${escapeHtml(c.subjectName || "Social Science")}</div>
+          </div>
+          <ul class="coaching-cover-features">
+            ${featuresList.map((feat) => `<li><span class="coaching-cover-check">✓</span><span>${escapeHtml(feat)}</span></li>`).join("")}
+          </ul>
+        </div>
+      </div>
+      <div class="coaching-cover-footer">
+        <div class="coaching-cover-contact-card">
+          <div class="coaching-cover-contact-role">Director -</div>
+          <div class="coaching-cover-contact-name">${escapeHtml(c.director1Name || "Director Name")}</div>
+          <div class="coaching-cover-contact-phone">📞 ${escapeHtml(c.director1Phone || "Mo- 9876543210")}</div>
+        </div>
+        <div class="coaching-cover-contact-card">
+          <div class="coaching-cover-contact-role">Co-director -</div>
+          <div class="coaching-cover-contact-name">${escapeHtml(c.director2Name || "Co-director Name")}</div>
+          <div class="coaching-cover-contact-phone">📞 ${escapeHtml(c.director2Phone || "Mob- 9876543211")}</div>
+        </div>
+      </div>
+    </div>
+  `;
+  return sheet;
 }
 
 /**
@@ -6615,32 +6863,72 @@ function renderBookDocument() {
  */
 function createBookA4PageElement(pageChunk, pageNum, totalPages, isLastPage, allItems, pageIdx) {
   const sheet = document.createElement("div");
-  sheet.className = "a4-sheet book-sheet";
+  const layoutTheme = (appState.book && appState.book.layoutTheme) || "default";
+  const isHindiTheme = layoutTheme === "hindi-sahitya";
+  sheet.className = isHindiTheme
+    ? "a4-sheet book-sheet theme-hindi-sahitya"
+    : (layoutTheme === "coaching-classic"
+      ? "a4-sheet book-sheet theme-coaching-classic"
+      : "a4-sheet book-sheet");
   sheet.dataset.pageSequence = pageIdx + 1;
 
   const colDivider = (appState.book && appState.book.colDivider) || "solid";
   let dividerClass = "";
   if (colDivider === "dashed") dividerClass = "divider-dashed";
+  else if (colDivider === "zigzag") dividerClass = "divider-zigzag";
   else if (colDivider === "none") dividerClass = "divider-none";
 
+  const footerStyle = (appState.book && appState.book.footerStyle) || "classic-3col";
   const footerLeft = (appState.book && appState.book.footerLeftText) || "Class - 10th Economics Notes";
   const footerRight = (appState.book && appState.book.footerRightText) || "JEE-FORM STUDY POINT";
 
-  const footerHtml = `
+  const footerHtml = footerStyle === "hindi-ribbon"
+    ? `<div class="book-footer-hindi-ribbon"><span>${pageNum}</span></div>`
+    : (footerStyle === "pagenum-right"
+      ? `<div class="book-footer-pagenum-right"><span>${pageNum}</span></div>`
+      : `
     <div class="book-footer-box">
       <div class="book-footer-left">${escapeHtml(footerLeft)}</div>
       <div class="book-footer-center">Page ${pageNum}</div>
       <div class="book-footer-right">${escapeHtml(footerRight)}</div>
     </div>
-  `;
+  `);
 
+  const showHeaderCenter = !appState.book || appState.book.showHeaderCenter !== false;
   const outerFrameStyle = (appState.book && appState.book.outerFrame) || "single";
-  let frameBorderCss = "border: 1.5px solid #000000;";
+  let frameBorderCss = isHindiTheme
+    ? "border: none;"
+    : (layoutTheme === "coaching-classic" ? "border: 2px solid #000000;" : "border: 1.5px solid #000000;");
   if (outerFrameStyle === "none") frameBorderCss = "border: none;";
   else if (outerFrameStyle === "double") frameBorderCss = "border: 3px double #000000;";
 
-  // Chapter Pill: Show on first content page (pageIdx === 0) if chapterTitle is set
+  // Chapter Pill / Hindi Chapter Banner: Show on first content page (pageIdx === 0) if chapterTitle is set
   const showChapterPill = (pageIdx === 0 && appState.book.chapterTitle && appState.book.chapterTitle.trim());
+  let chapterBannerHtml = "";
+  if (showChapterPill) {
+    if (isHindiTheme) {
+      const parts = String(appState.book.chapterTitle).split("|").map((s) => s.trim());
+      const chNum = parts.length >= 2 ? parts[0] : "01";
+      const chTitle = parts.length >= 2 ? parts[1] : parts[0];
+      const chGenre = parts.length >= 3 ? parts[2] : "";
+      const chAuthor = parts.length >= 4 ? parts[3] : "";
+      chapterBannerHtml = `
+        <div class="book-hindi-chapter-banner">
+          <div class="book-hindi-ch-num"><span>अध्याय</span><span>${escapeHtml(chNum)}</span></div>
+          <div class="book-hindi-ch-arrows">»</div>
+          <div class="book-hindi-ch-title-wrap">${escapeHtml(chTitle)}</div>
+          ${(chGenre || chAuthor) ? `
+            <div class="book-hindi-ch-author-wrap">
+              ${chGenre ? `<div class="book-hindi-ch-genre">(${escapeHtml(chGenre)})</div>` : ""}
+              ${chAuthor ? `<div class="book-hindi-ch-author">${escapeHtml(chAuthor)}</div>` : ""}
+            </div>
+          ` : ""}
+        </div>
+      `;
+    } else {
+      chapterBannerHtml = `<div class="book-chapter-pill">${escapeHtml(appState.book.chapterTitle)}</div>`;
+    }
+  }
 
   sheet.innerHTML = `
     <div class="book-sheet-inner">
@@ -6659,28 +6947,24 @@ function createBookA4PageElement(pageChunk, pageNum, totalPages, isLastPage, all
         <!-- Top Dark Navy Blue Header Bar -->
         <div class="book-header-bar" style="background-color: ${escapeHtml(appState.book.headerBgColor || '#0b2545')};">
           <div class="book-header-left">
-            <span>${escapeHtml(appState.book.className || "Class – 10th")}</span>
-            ${appState.book.batchTag ? `<span class="book-batch-tag">${escapeHtml(appState.book.batchTag)}</span>` : ''}
+            <span>${escapeHtml(isHindiTheme ? (appState.book.subjectName || "HINDI") : (appState.book.className || "Class – 10th"))}</span>
+            ${(!isHindiTheme && appState.book.batchTag) ? `<span class="book-batch-tag">${escapeHtml(appState.book.batchTag)}</span>` : ''}
           </div>
-          ${(appState.book.instituteName && appState.book.instituteName.trim()) ? `
+          ${isHindiTheme ? `<div class="book-hindi-header-plaque glow-${escapeHtml((appState.book && appState.book.plaqueGlowStyle) || 'soft')}" style="background:${escapeHtml((appState.book && appState.book.plaqueBgColor) || '#facc15')};color:${escapeHtml((appState.book && appState.book.plaqueTextColor) || '#131c63')};"><span>${escapeHtml((showHeaderCenter && appState.book.instituteName) ? appState.book.instituteName : "")}</span></div>` : ((showHeaderCenter && appState.book.instituteName && appState.book.instituteName.trim()) ? `
             <div class="book-header-center">
               <div class="book-institute-badge">
                 ${appState.book.instituteLogo ? `<img src="${appState.book.instituteLogo}" class="book-header-logo-img" alt="Logo">` : '🏛️'}
                 <span>${escapeHtml(appState.book.instituteName)}</span>
               </div>
             </div>
-          ` : ''}
+          ` : '')}
           <div class="book-header-right">
-            <span>${escapeHtml(appState.book.subjectName || "Economics")}</span>
+            <span>${escapeHtml(isHindiTheme ? (appState.book.className || "Class 10th") : (appState.book.subjectName || "Economics"))}</span>
           </div>
         </div>
 
         <!-- Red 3D Glossy Capsule Pill for Chapter (Image 1 & 2) -->
-        ${showChapterPill ? `
-          <div class="book-chapter-pill">
-            ${escapeHtml(appState.book.chapterTitle)}
-          </div>
-        ` : ''}
+        ${chapterBannerHtml}
 
         <!-- Two-Column Flow: Left column completes 100% full first, then right column -->
         <div class="book-two-column-layout">
@@ -6697,16 +6981,22 @@ function createBookA4PageElement(pageChunk, pageNum, totalPages, isLastPage, all
   const rightCol = sheet.querySelector(`#book-col-right-${pageIdx}`);
 
   if (leftCol && pageChunk.leftItems) {
+    let leftHasFloat = false;
     pageChunk.leftItems.forEach(item => {
+      if (item.type === "float_img_block" || item.image) leftHasFloat = true;
       leftCol.appendChild(createBookDomElement(item));
     });
+    if (leftHasFloat && leftCol.classList) leftCol.classList.add("has-float-media");
     if (pageChunk.leftFullPack && leftCol.classList) leftCol.classList.add("col-full-pack");
   }
 
   if (rightCol && pageChunk.rightItems) {
+    let rightHasFloat = false;
     pageChunk.rightItems.forEach(item => {
+      if (item.type === "float_img_block" || item.image) rightHasFloat = true;
       rightCol.appendChild(createBookDomElement(item));
     });
+    if (rightHasFloat && rightCol.classList) rightCol.classList.add("has-float-media");
     if (pageChunk.rightFullPack && rightCol.classList) rightCol.classList.add("col-full-pack");
   }
 
@@ -6750,11 +7040,71 @@ function createBookDomElement(item) {
     return el;
   }
 
+  if (item.type === "hindi_dot_pill") {
+    el.className = "w-full";
+    el.innerHTML = `<div class="book-hindi-dot-pill">${applySearchHighlightToHtml(escapeHtml(maybeFmt(item.text)), appState.searchQuery)}</div>`;
+    return el;
+  }
+
+  if (item.type === "hindi_striped_banner") {
+    el.className = "w-full";
+    const stripeCls = item.stripeColor === "blue" ? " stripe-blue" : "";
+    el.innerHTML = `<div class="book-hindi-striped-banner${stripeCls}"><span class="stripe-bar"></span><span class="stripe-label">${applySearchHighlightToHtml(escapeHtml(maybeFmt(item.text)), appState.searchQuery)}</span><span class="stripe-bar"></span></div>`;
+    return el;
+  }
+
+  if (item.type === "hindi_summary_box") {
+    el.className = "book-hindi-summary-box";
+    el.innerHTML = formatBookInlineText(item.text);
+    return el;
+  }
+
+  if (item.type === "hindi_oneliner") {
+    el.className = "book-hindi-oneliner";
+    el.innerHTML = `
+      <span class="book-hindi-oneliner-num">${escapeHtml(item.numLabel || "1.")}</span>
+      <div class="flex-1"><span class="book-hindi-oneliner-q">${applySearchHighlightToHtml(escapeHtml(maybeFmt(item.question)), appState.searchQuery)}</span> — <span class="book-hindi-oneliner-ans">${applySearchHighlightToHtml(escapeHtml(maybeFmt(item.answer)), appState.searchQuery)}</span></div>
+    `;
+    return el;
+  }
+
+  if (item.type === "hindi_quote_card") {
+    el.className = "book-hindi-quote-wrap";
+    el.innerHTML = `
+      <div class="book-hindi-quote-rule">● ■■■ ●</div>
+      <div class="book-hindi-quote-card">“ ${applySearchHighlightToHtml(escapeHtml(item.text), appState.searchQuery)} ”</div>
+    `;
+    return el;
+  }
+
+  if (item.type === "section_pill") {
+    el.className = "book-section-pill-wrap";
+    const secHtml = applySearchHighlightToHtml(escapeHtml(maybeFmt(item.text)), appState.searchQuery);
+    el.innerHTML = `<div class="book-section-pill">${secHtml}</div>`;
+    return el;
+  }
+
+  if (item.type === "table_block") {
+    el.className = "book-table-wrap";
+    const headerRow = (item.headers || []).map((h) => `<th>${formatBookInlineText(h)}</th>`).join("");
+    const bodyRows = (item.rows || []).map((r) => `<tr>${r.map((cell) => `<td>${formatBookInlineText(cell)}</td>`).join("")}</tr>`).join("");
+    el.innerHTML = `<table class="book-data-table">${headerRow ? `<thead><tr>${headerRow}</tr></thead>` : ""}<tbody>${bodyRows}</tbody></table>`;
+    return el;
+  }
+
   if (item.type === "sub_pill" || item.type === "blue_pill" || item.type === "subhead") {
+    const isHindiTheme = (appState.book && appState.book.layoutTheme === "hindi-sahitya");
+    if (isHindiTheme && !item.isRibbon) {
+      const pillHtml = applySearchHighlightToHtml(escapeHtml(maybeFmt(item.text)), appState.searchQuery);
+      el.className = "w-full my-0.5";
+      el.innerHTML = `<div class="book-subhead-hindi">${pillHtml}</div>`;
+      return el;
+    }
     const pillTheme = (appState.book && appState.book.pillTheme) || "multi";
     const rawColor = item.color || (item.type === "blue_pill" ? "blue" : "purple");
     const effectiveColor = pillTheme === "multi" ? rawColor : pillTheme;
     const clsMap = {
+      navy: "book-subhead-navy",
       red: "book-subhead-red",
       blue: "book-subhead-blue",
       purple: "book-subhead-purple",
@@ -6763,7 +7113,8 @@ function createBookDomElement(item) {
       emerald: "book-subhead-emerald"
     };
     const pillClass = clsMap[effectiveColor] || "book-subhead-blue";
-    const pillHtml = applySearchHighlightToHtml(escapeHtml(maybeFmt(item.text)), appState.searchQuery);
+    const rawHeadingText = item.isRibbon && !/^[⇒=>➤]/.test(item.text) ? `⇒ ${item.text}` : item.text;
+    const pillHtml = applySearchHighlightToHtml(escapeHtml(maybeFmt(rawHeadingText)), appState.searchQuery);
     el.className = "w-full my-0.5";
     el.innerHTML = `<div class="${pillClass}">${pillHtml}</div>`;
     return el;
@@ -6787,6 +7138,18 @@ function createBookDomElement(item) {
     return el;
   }
 
+  // Side-Floated Topic Photo (wraps heading + multiple bullets smoothly beside the photo)
+  if (item.type === "float_img_block") {
+    const floatCls = item.side === "left" ? " float-left" : "";
+    el.className = `book-topic-float-img${floatCls}`;
+    if (item.width) el.style.width = `${item.width}px`;
+    const captionHtml = item.caption
+      ? `<div class="book-inline-thumbnail-caption">${applySearchHighlightToHtml(escapeHtml(item.caption), appState.searchQuery)}</div>`
+      : "";
+    el.innerHTML = `<img src="${item.src}" alt="${escapeHtml(item.caption || 'Topic Photo')}">${captionHtml}`;
+    return el;
+  }
+
   // Standalone Figure / Diagram Block (Below Topic or on its own line)
   if (item.type === "image_block") {
     el.className = "book-image-block";
@@ -6806,9 +7169,24 @@ function createBookDomElement(item) {
   let imgBesideHtml = "";
   if (item.image) {
     const capHtml = item.imageCaption ? `<div class="book-inline-thumbnail-caption">${escapeHtml(item.imageCaption)}</div>` : "";
+    const floatCls = item.imageSide === "left" ? " float-left" : "";
     imgBesideHtml = `
-      <div class="book-inline-thumbnail-wrapper">
+      <div class="book-inline-thumbnail-wrapper${floatCls}">
         <img src="${item.image}" class="book-inline-thumbnail-img" alt="Thumbnail">
+        ${capHtml}
+      </div>
+    `;
+  }
+
+  let imgAboveHtml = "";
+  if (item.imageAbove) {
+    const capHtml = item.imageAbove.caption ? `<div class="book-image-caption">${escapeHtml(item.imageAbove.caption)}</div>` : "";
+    const estH = item.imageAbove.height || 115;
+    imgAboveHtml = `
+      <div class="book-image-block">
+        <div class="book-image-inner" style="min-height: ${Math.min(estH, 75)}px;">
+          <img src="${item.imageAbove.src}" class="book-image-img" style="max-height: ${estH}px;" alt="${escapeHtml(item.imageAbove.caption || 'Illustration')}">
+        </div>
         ${capHtml}
       </div>
     `;
@@ -6829,13 +7207,28 @@ function createBookDomElement(item) {
   }
 
   if (item.type === "qa_item") {
-    el.className = "book-item-block";
+    const isCoachingTheme = (appState.book && appState.book.layoutTheme === "coaching-classic");
+    const isHindiTheme = (appState.book && appState.book.layoutTheme === "hindi-sahitya");
+    if (item.qaKind === "objective" || item.qaKind === "subjective" || isCoachingTheme || isHindiTheme) {
+      const qaCls = item.qaKind === "objective" ? "book-qa-objective" : "book-qa-subjective";
+      el.className = `book-item-block ${qaCls}`;
+      el.innerHTML = `
+        ${imgAboveHtml}
+        ${imgBesideHtml}
+        <div class="book-qa-q">${formatBookInlineText(item.question)}</div>
+        <div class="book-qa-a"><span class="book-ans-label">उत्तर:-</span>${formatBookInlineText(item.answer)}</div>
+        ${imgBelowHtml}
+      `;
+      return el;
+    }
+    el.className = "book-item-block book-qa-subjective";
     el.innerHTML = `
+      ${imgAboveHtml}
       ${imgBesideHtml}
-      <div class="mb-0.5 text-slate-900 leading-tight" style="font-weight: var(--book-text-weight, 600);">
+      <div class="book-qa-q mb-0.5 leading-tight">
         <span class="text-red-600 font-extrabold mr-1">✦</span>${formatBookInlineText(item.question)}
       </div>
-      <div class="text-slate-800 pl-2 border-l-2 border-red-200 leading-snug">
+      <div class="book-qa-a text-slate-800 pl-2 border-l-2 border-red-200 leading-snug">
         <span class="book-ans-label">उत्तर :-</span>${formatBookInlineText(item.answer)}
       </div>
       ${imgBelowHtml}
@@ -7049,8 +7442,12 @@ function parseRawBookContent(rawText) {
   const items = [];
   const inlineImages = (appState.book && appState.book.inlineImages) || {};
   let subPillIdx = 0;
+  let currentSectionKind = null; // "objective" | "short" | "long" | null
 
   function nextPillColor() {
+    if (appState.book && appState.book.layoutTheme === "coaching-classic") {
+      return "navy";
+    }
     const c = BOOK_SUBHEAD_COLORS[subPillIdx % BOOK_SUBHEAD_COLORS.length];
     subPillIdx++;
     return c;
@@ -7083,7 +7480,7 @@ function parseRawBookContent(rawText) {
   }
 
   function isBulletLine(t) {
-    return /^(?:[➢➤>*•\-✓✔▪▸]|->|=>)\s+/.test(t);
+    return /^(?:[➢➤>*•\-✓✔▪▸★☆✦➲]|->|=>)\s+/.test(t);
   }
 
   function isNumberedLine(t) {
@@ -7111,7 +7508,18 @@ function parseRawBookContent(rawText) {
     if (/^(?:प्रश्न\s*(?:सं\.?|संख्या)?\s*\d*[\.\):\-]?|Q\.?\s*\d+[\.\):\-]|Que\.?\s*\d*[\.\):\-]|Question\s*\d*[\.\):\-])\s*/i.test(cleanT)) {
       return true;
     }
-    if (cleanT.length >= 6 && /\?\s*$/.test(cleanT) && nextClean && BOOK_ANS_PREFIX_RE.test(nextClean)) {
+    if (currentSectionKind && /^\d+[\.\)]\s+\S/.test(cleanT) && nextClean && BOOK_ANS_PREFIX_RE.test(nextClean)) {
+      return true;
+    }
+    // Any non-bullet, non-heading line followed directly by "उत्तर:-" / "Ans:" (including Hindi imperative questions like "... वर्णन करें। [2018, 2022]")
+    if (
+      cleanT.length >= 6 &&
+      !/^\[|^#{1,4}\s|^⇒/.test(cleanT) &&
+      !isBulletLine(cleanT) &&
+      !BOOK_ANS_PREFIX_RE.test(cleanT) &&
+      nextClean &&
+      BOOK_ANS_PREFIX_RE.test(nextClean)
+    ) {
       return true;
     }
     return false;
@@ -7170,6 +7578,7 @@ function parseRawBookContent(rawText) {
       let imgCaption = "";
       let imgPlacement = "below";
       let imgHeight = 115;
+      let imgWidth = 128;
 
       const mdMatch = trimmed.match(/^!\[([^\]]*)\]\(([^\)]+)\)/);
       if (mdMatch) {
@@ -7182,16 +7591,27 @@ function parseRawBookContent(rawText) {
           imgRef = parts[0] || "";
           for (let pIdx = 1; pIdx < parts.length; pIdx++) {
             const p = parts[pIdx];
-            if (/^(below|नीचे|bottom|full)$/i.test(p)) {
+            if (/^(above|ऊपर|top)$/i.test(p)) {
+              imgPlacement = "above";
+            } else if (/^(below|नीचे|bottom|full)$/i.test(p)) {
               imgPlacement = "below";
-            } else if (/^(beside|बगल|right|side|thumb|thumbnail)$/i.test(p)) {
-              imgPlacement = "beside";
+            } else if (/^(left|बाएँ|बाएं)$/i.test(p)) {
+              imgPlacement = "left";
+            } else if (/^(beside|बगल|right|दाएँ|दाएं|side|thumb|thumbnail)$/i.test(p)) {
+              imgPlacement = "right";
             } else if (/^\d+(?:px)?$/i.test(p)) {
-              imgHeight = parseInt(p, 10);
+              const px = parseInt(p, 10);
+              imgHeight = px;
+              imgWidth = px;
             } else if (/^small$/i.test(p)) {
-              imgHeight = 75;
+              imgHeight = 85;
+              imgWidth = 95;
+            } else if (/^medium$/i.test(p)) {
+              imgHeight = 118;
+              imgWidth = 128;
             } else if (/^large$/i.test(p)) {
               imgHeight = 160;
+              imgWidth = 155;
             } else if (!imgCaption) {
               imgCaption = p;
             }
@@ -7201,9 +7621,15 @@ function parseRawBookContent(rawText) {
 
       const resolvedSrc = resolveBookImageSrc(imgRef);
       if (resolvedSrc) {
-        if (imgPlacement === "beside" && prevItem) {
-          prevItem.image = resolvedSrc;
-          prevItem.imageCaption = imgCaption;
+        if (imgPlacement === "right" || imgPlacement === "left") {
+          items.push({
+            type: "float_img_block",
+            side: imgPlacement,
+            src: resolvedSrc,
+            caption: imgCaption,
+            width: imgWidth || 128,
+            ref: imgRef
+          });
         } else {
           items.push({
             type: "image_block",
@@ -7217,6 +7643,116 @@ function parseRawBookContent(rawText) {
         prevBlank = false;
         continue;
       }
+    }
+
+    // 0. Pipe / Markdown Table Block (| Col 1 | Col 2 |)
+    if (/^\|.+\|$/.test(trimmed) && (trimmed.match(/\|/g) || []).length >= 3) {
+      const tableLines = [];
+      let tIdx = i;
+      while (tIdx < rawLines.length && /^\|.+\|$/.test(rawLines[tIdx].trim())) {
+        tableLines.push(rawLines[tIdx].trim());
+        tIdx++;
+      }
+      if (tableLines.length >= 2) {
+        const parseCells = (ln) => ln.replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+        const headers = parseCells(tableLines[0]);
+        let startRow = 1;
+        if (/^\|[\s:\-|]+\|$/.test(tableLines[1])) startRow = 2;
+        const rows = tableLines.slice(startRow).map(parseCells).filter((r) => r.some(Boolean));
+        if (headers.some(Boolean) && rows.length > 0) {
+          items.push({ type: "table_block", headers, rows });
+          i = tIdx - 1;
+          prevBlank = false;
+          continue;
+        }
+      }
+    }
+
+    // 0a. Motivational Quote Card ([QUOTE] ...)
+    if (/^\[QUOTE\]\s*/i.test(trimmed)) {
+      items.push({ type: "hindi_quote_card", text: trimmed.replace(/^\[QUOTE\]\s*/i, "").replace(/^[“"]+|[”"]+$/g, "").trim() });
+      prevBlank = false;
+      continue;
+    }
+
+    // 0a2. Hindi Dot Pill Banner (लेखक परिचय / कवि परिचय / कवयित्री परिचय / परिचय / महत्वपूर्ण बिंदु)
+    const dotPillClean = trimmed.replace(/^\*\*\s*|\s*\*\*$/g, "").replace(/\s*(?::-|:|–|—|-)\s*$/, "").trim();
+    if (/^(?:लेखक\s*परिचय|कवि\s*परिचय|कवयित्री\s*परिचय|परिचय|महत्वपूर्ण\s*बिंदु|मुख्य\s*बिंदु)$/i.test(dotPillClean)) {
+      currentSectionKind = null;
+      items.push({ type: "hindi_dot_pill", text: dotPillClean });
+      prevBlank = false;
+      continue;
+    }
+
+    // 0a3. Hindi Striped Section Divider Banner (सारांश / लघु उत्तरीय प्रश्न-उत्तर / One Liner प्रश्न-उत्तर)
+    const hindiSecClean = trimmed.replace(/^\*\*\s*|\s*\*\*$/g, "").replace(/\s*(?::-|:|–|—|-)\s*$/, "").trim();
+    if (/^(?:सारांश|पाठ\s*का\s*सारांश)$/i.test(hindiSecClean)) {
+      currentSectionKind = "summary";
+      items.push({ type: "hindi_striped_banner", text: hindiSecClean, stripeColor: "green" });
+      prevBlank = false;
+      continue;
+    }
+    if (/^(?:One\s*Liner\s*प्रश्न[\s\-–]*उत्तर|MCQ\s*के\s*लिए\s*अतिरिक्त\s*One\s*Liner|एक\s*पंक्ति\s*प्रश्न[\s\-–]*उत्तर)$/i.test(hindiSecClean)) {
+      currentSectionKind = "oneliner";
+      items.push({ type: "hindi_striped_banner", text: hindiSecClean, stripeColor: "blue" });
+      prevBlank = false;
+      continue;
+    }
+    if ((appState.book && appState.book.layoutTheme === "hindi-sahitya") && /^(?:लघु\s*उत्तरीय\s*प्रश्न[\s\-–]*उत्तर|दीर्घ\s*उत्तरीय\s*प्रश्न[\s\-–]*उत्तर)$/i.test(hindiSecClean)) {
+      currentSectionKind = /दीर्घ/i.test(hindiSecClean) ? "long" : "short";
+      items.push({ type: "hindi_striped_banner", text: hindiSecClean, stripeColor: "blue" });
+      prevBlank = false;
+      continue;
+    }
+
+    // 0a4. Hindi Summary Box Paragraph Capture (immediately following सारांश)
+    if (currentSectionKind === "summary") {
+      if (prevItem && prevItem.type === "hindi_summary_box" && !prevBlank) {
+        prevItem.text = `${prevItem.text}\n${trimmed}`;
+      } else {
+        items.push({ type: "hindi_summary_box", text: trimmed });
+      }
+      prevBlank = false;
+      continue;
+    }
+
+    // 0a5. Hindi One-Liner Q&A ("1. प्रश्न ... — उत्तर")
+    if (currentSectionKind === "oneliner") {
+      const olMatch = trimmed.match(/^(\d+[\.\)])\s*(.+?)\s*(?:—|–|\s-\s)\s*(.+)$/);
+      if (olMatch) {
+        items.push({
+          type: "hindi_oneliner",
+          numLabel: olMatch[1],
+          question: olMatch[2].trim(),
+          answer: olMatch[3].trim()
+        });
+        prevBlank = false;
+        continue;
+      }
+    }
+
+    // 0b. Centered Section Divider Pill (वस्तुनिष्ठ प्रश्न / लघु उत्तरीय प्रश्न / दीर्घ उत्तरीय प्रश्न)
+    const sectionClean = trimmed.replace(/^\*\*\s*|\s*\*\*$/g, "").replace(/\s*(?::-|:|–|—|-)\s*$/, "").trim();
+    if (/^(?:वस्तुनिष्ठ\s*प्रश्न(?:\s*उत्तर)?|अति\s*लघु\s*उत्तरीय\s*प्रश्न(?:\s*उत्तर)?|लघु\s*उत्तरीय\s*प्रश्न(?:\s*उत्तर)?|दीर्घ\s*उत्तरीय\s*प्रश्न(?:\s*उत्तर)?|Objective\s*Questions?|Short\s*Answer\s*Questions?|Long\s*Answer\s*Questions?)$/i.test(sectionClean)) {
+      if (/वस्तुनिष्ठ|Objective/i.test(sectionClean)) currentSectionKind = "objective";
+      else if (/दीर्घ|Long/i.test(sectionClean)) currentSectionKind = "long";
+      else currentSectionKind = "short";
+      items.push({ type: "section_pill", text: sectionClean, sectionKind: currentSectionKind });
+      prevBlank = false;
+      continue;
+    }
+
+    // 0c. Explicit Coaching Topic Ribbon ("⇒ यूरोप :-", "⇒ राष्ट्रवाद")
+    if (/^⇒\s*\S/.test(trimmed)) {
+      const ribbonText = trimmed.replace(/^⇒\s*/, "").trim();
+      items.push({
+        type: "sub_pill",
+        color: (appState.book && appState.book.layoutTheme === "coaching-classic") ? "navy" : nextPillColor(),
+        isRibbon: true,
+        text: `⇒ ${ribbonText}`
+      });
+      prevBlank = false;
+      continue;
     }
 
     // 1. Explicit Legacy Tags
@@ -7342,6 +7878,7 @@ function parseRawBookContent(rawText) {
           type: "qa_item",
           question: qText,
           answer: ansText,
+          qaKind: currentSectionKind === "objective" ? "objective" : (currentSectionKind ? "subjective" : undefined),
           ...itemProps
         });
         i = j - 1;
@@ -7411,7 +7948,7 @@ function parseRawBookContent(rawText) {
 
     // 9. Explicit Bullet Line
     if (isBulletLine(trimmed)) {
-      const cleanBullet = trimmed.replace(/^(?:[➢➤>*•\-✓✔▪▸]|->|=>)\s+/, "").trim();
+      const cleanBullet = trimmed.replace(/^(?:[➢➤>*•\-✓✔▪▸★☆✦➲]|->|=>)\s+/, "").trim();
       const imgInfo = findAttachedImageInfo(cleanBullet);
       const itemProps = {};
       if (imgInfo) {
@@ -7751,10 +8288,14 @@ function renderBookInlineImagesList() {
   let html = "";
   keys.forEach((k) => {
     const item = images[k];
-    const isBelow = (item.placement !== "beside");
-    const placementBadge = isBelow
-      ? `<span class="text-[9.5px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold">⬇️ नीचे (Below)</span>`
-      : `<span class="text-[9.5px] bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded font-bold">➡️ बगल (Beside)</span>`;
+    const normPlacement = item.placement === "beside" ? "right" : (item.placement || "below");
+    const badgeMap = {
+      above: `<span class="text-[9.5px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-bold">⬆️ ऊपर (Above)</span>`,
+      below: `<span class="text-[9.5px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold">⬇️ नीचे (Below)</span>`,
+      left: `<span class="text-[9.5px] bg-purple-100 text-purple-800 px-1.5 py-0.5 rounded font-bold">⬅️ बाएँ (Left)</span>`,
+      right: `<span class="text-[9.5px] bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded font-bold">➡️ दाएँ (Right)</span>`
+    };
+    const placementBadge = badgeMap[normPlacement] || badgeMap.below;
 
     const tagStr = `[IMG: ${k}]`;
     const escapedTag = escapeHtml(tagStr);
@@ -7782,8 +8323,8 @@ function renderBookInlineImagesList() {
           <button type="button" onclick="copyBookImageTag('${escapeHtml(k)}', '${escapedCaption}')" class="flex-1 py-1 px-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded text-[10px] font-bold transition flex items-center justify-center gap-1 cursor-pointer">
             <span>📋 Copy <code>${escapedTag}</code></span>
           </button>
-          <button type="button" onclick="insertBookImageTagIntoText('${escapeHtml(k)}', '${escapedCaption}', '${isBelow ? "below" : "beside"}')" class="flex-1 py-1 px-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded text-[10px] font-bold transition flex items-center justify-center gap-1 cursor-pointer">
-            <span>⬇️ Insert in Text</span>
+          <button type="button" onclick="insertBookImageTagIntoText('${escapeHtml(k)}', '${escapedCaption}', '${normPlacement}')" class="flex-1 py-1 px-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded text-[10px] font-bold transition flex items-center justify-center gap-1 cursor-pointer">
+            <span>➕ Insert in Text</span>
           </button>
         </div>
       </div>
@@ -8846,6 +9387,25 @@ function syncInputsFromState() {
   setValue("select-book-line-height", appState.book.lineHeight || "1.38");
   setValue("select-book-bullet-style", appState.book.bulletStyle || "➢");
   setValue("select-book-col-divider", appState.book.colDivider || "solid");
+  setValue("select-book-layout-theme", appState.book.layoutTheme || "default");
+  setValue("select-book-footer-style", appState.book.footerStyle || "classic-3col");
+  setValue("input-book-plaque-bg", appState.book.plaqueBgColor || "#facc15");
+  setValue("input-book-plaque-text", appState.book.plaqueTextColor || "#131c63");
+  setValue("select-book-plaque-glow", appState.book.plaqueGlowStyle || "soft");
+  setChecked("check-book-show-header-center", appState.book.showHeaderCenter !== false);
+
+  const cp = appState.book.coverPoster || {};
+  setChecked("check-book-cover-enabled", Boolean(cp.enabled));
+  setValue("input-cover-institute", cp.instituteName || "Divya Jyoti");
+  setValue("input-cover-sublabel", cp.subLabel || "Coaching");
+  setValue("input-cover-class", cp.className || "Class - 10");
+  setValue("input-cover-subject", cp.subjectName || "Social Science");
+  setValue("input-cover-tagline", cp.tagline || "Learn... Practice... Excel...");
+  setValue("input-cover-features", cp.features || "Concept Clarity, Regular Test, Expert Guidance, 100% Success");
+  setValue("input-cover-dir1-name", cp.director1Name || "Director Name");
+  setValue("input-cover-dir1-phone", cp.director1Phone || "Mo- 9876543210");
+  setValue("input-cover-dir2-name", cp.director2Name || "Co-director Name");
+  setValue("input-cover-dir2-phone", cp.director2Phone || "Mob- 9876543211");
 
   // Active Tab & Render lists
   switchMcqTab(appState.mcqActiveTab || "content");
@@ -10424,6 +10984,18 @@ function setupEventListeners() {
     appState.book.watermarkText = preset.watermarkText;
     appState.book.footerLeftText = preset.footerLeftText;
     appState.book.footerRightText = preset.footerRightText;
+    if (preset.layoutTheme) appState.book.layoutTheme = preset.layoutTheme;
+    if (preset.pillTheme) appState.book.pillTheme = preset.pillTheme;
+    if (preset.bulletStyle) appState.book.bulletStyle = preset.bulletStyle;
+    if (preset.colDivider) appState.book.colDivider = preset.colDivider;
+    if (preset.showHeaderCenter !== undefined) appState.book.showHeaderCenter = preset.showHeaderCenter;
+    if (preset.footerStyle) appState.book.footerStyle = preset.footerStyle;
+    if (preset.enableCoverPoster) {
+      if (!appState.book.coverPoster) appState.book.coverPoster = {};
+      appState.book.coverPoster.enabled = true;
+      if (preset.coverSubject) appState.book.coverPoster.subjectName = preset.coverSubject;
+      if (preset.coverClass) appState.book.coverPoster.className = preset.coverClass;
+    }
     if (presetKey === "economics") {
       if (!appState.book.inlineImages || Object.keys(appState.book.inlineImages).length === 0) {
         appState.book.inlineImages = {
@@ -10629,6 +11201,141 @@ function setupEventListeners() {
   bindBookInput("select-book-line-height", "lineHeight");
   bindBookInput("select-book-bullet-style", "bulletStyle");
   bindBookInput("select-book-col-divider", "colDivider");
+  bindBookInput("select-book-layout-theme", "layoutTheme");
+  bindBookInput("select-book-footer-style", "footerStyle");
+  bindBookInput("input-book-plaque-bg", "plaqueBgColor");
+  bindBookInput("input-book-plaque-text", "plaqueTextColor");
+  bindBookInput("select-book-plaque-glow", "plaqueGlowStyle");
+
+  const PLAQUE_LIGHTING_PRESETS = {
+    gold: { bg: "#facc15", text: "#131c63", glow: "soft", label: "Gold Glow" },
+    crimson: { bg: "#b91c1c", text: "#fef08a", glow: "neon", label: "Crimson Fire" },
+    cyan: { bg: "#083344", text: "#67e8f9", glow: "neon", label: "Neon Cyan" },
+    velvet: { bg: "#581c87", text: "#fde68a", glow: "neon", label: "Velvet Glow" }
+  };
+  document.querySelectorAll("[data-plaque-preset]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      const p = PLAQUE_LIGHTING_PRESETS[e.currentTarget.dataset.plaquePreset];
+      if (!p) return;
+      if (!appState.book) appState.book = {};
+      appState.book.plaqueBgColor = p.bg;
+      appState.book.plaqueTextColor = p.text;
+      appState.book.plaqueGlowStyle = p.glow;
+      setValue("input-book-plaque-bg", p.bg);
+      setValue("input-book-plaque-text", p.text);
+      setValue("select-book-plaque-glow", p.glow);
+      saveSettingsToStorage(false);
+      renderDocument();
+      showToast(`✨ Header Plaque set to ${p.label}!`, "success");
+    });
+  });
+
+  const chkShowHeaderCenter = document.getElementById("check-book-show-header-center");
+  if (chkShowHeaderCenter) {
+    chkShowHeaderCenter.addEventListener("change", (e) => {
+      if (!appState.book) appState.book = {};
+      appState.book.showHeaderCenter = e.target.checked;
+      saveSettingsToStorage(false);
+      renderDocument();
+    });
+  }
+
+  const btnApplyCoachingTheme = document.getElementById("btn-apply-coaching-theme");
+  if (btnApplyCoachingTheme) {
+    btnApplyCoachingTheme.addEventListener("click", () => {
+      if (!appState.book) appState.book = {};
+      appState.book.layoutTheme = "coaching-classic";
+      appState.book.headerBgColor = "#0c1854";
+      appState.book.pillTheme = "navy";
+      appState.book.bulletStyle = "★";
+      appState.book.colDivider = "none";
+      appState.book.outerFrame = "single";
+      appState.book.showHeaderCenter = false;
+      appState.book.footerStyle = "pagenum-right";
+      syncInputsFromState();
+      saveSettingsToStorage(false);
+      renderDocument();
+      showToast("⭐ Coaching Classic (10th SST PDF) look applied!", "success");
+    });
+  }
+
+  // Built-in Coaching Cover Poster Controls (Page 1)
+  function ensureCoverPosterState() {
+    if (!appState.book) appState.book = {};
+    if (!appState.book.coverPoster) {
+      appState.book.coverPoster = {
+        enabled: false,
+        instituteName: "Divya Jyoti",
+        subLabel: "Coaching",
+        tagline: "Learn... Practice... Excel...",
+        className: "Class - 10",
+        subjectName: "Social Science",
+        features: "Concept Clarity, Regular Test, Expert Guidance, 100% Success",
+        director1Name: "Director Name",
+        director1Phone: "Mo- 9876543210",
+        director2Name: "Co-director Name",
+        director2Phone: "Mob- 9876543211",
+        directorPhoto: ""
+      };
+    }
+    return appState.book.coverPoster;
+  }
+
+  const chkCoverEnabled = document.getElementById("check-book-cover-enabled");
+  if (chkCoverEnabled) {
+    chkCoverEnabled.addEventListener("change", (e) => {
+      ensureCoverPosterState().enabled = e.target.checked;
+      saveSettingsToStorage(false);
+      renderDocument();
+    });
+  }
+
+  function bindCoverInput(elId, key) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    el.addEventListener("input", (e) => {
+      ensureCoverPosterState()[key] = e.target.value;
+      saveSettingsToStorage(false);
+      renderDocument();
+    });
+  }
+
+  bindCoverInput("input-cover-institute", "instituteName");
+  bindCoverInput("input-cover-sublabel", "subLabel");
+  bindCoverInput("input-cover-class", "className");
+  bindCoverInput("input-cover-subject", "subjectName");
+  bindCoverInput("input-cover-tagline", "tagline");
+  bindCoverInput("input-cover-features", "features");
+  bindCoverInput("input-cover-dir1-name", "director1Name");
+  bindCoverInput("input-cover-dir1-phone", "director1Phone");
+  bindCoverInput("input-cover-dir2-name", "director2Name");
+  bindCoverInput("input-cover-dir2-phone", "director2Phone");
+
+  const inputCoverDirPhoto = document.getElementById("input-cover-director-photo");
+  if (inputCoverDirPhoto) {
+    inputCoverDirPhoto.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      compressImageForBook(file, 900, 1200, 0.88, (dataUrl) => {
+        ensureCoverPosterState().directorPhoto = dataUrl;
+        ensureCoverPosterState().enabled = true;
+        setChecked("check-book-cover-enabled", true);
+        saveSettingsToStorage(false);
+        renderDocument();
+        showToast("📸 Director Photo added to Cover Poster!", "success");
+      });
+    });
+  }
+
+  const btnCoverClearPhoto = document.getElementById("btn-cover-clear-photo");
+  if (btnCoverClearPhoto) {
+    btnCoverClearPhoto.addEventListener("click", () => {
+      ensureCoverPosterState().directorPhoto = "";
+      saveSettingsToStorage(false);
+      renderDocument();
+      showToast("Cover Director Photo removed.", "info");
+    });
+  }
 
   // Topic Images & Diagrams Manager (Below or Beside Topic)
   const btnAttachBookInlineImg = document.getElementById("btn-attach-book-inline-img");
@@ -10636,6 +11343,55 @@ function setupEventListeners() {
   const inputBookInlineImgKeyword = document.getElementById("input-book-inline-img-keyword");
   const inputBookInlineImgCaption = document.getElementById("input-book-inline-img-caption");
   const btnInsertImgTagPrompt = document.getElementById("btn-insert-img-tag-prompt");
+  const inputBookQuickImgUpload = document.getElementById("input-book-quick-img-upload");
+
+  if (inputBookQuickImgUpload) {
+    inputBookQuickImgUpload.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      if (!appState.book) appState.book = {};
+      if (!appState.book.inlineImages) appState.book.inlineImages = {};
+      const existingKeys = Object.keys(appState.book.inlineImages);
+      let nextNum = existingKeys.length + 1;
+      while (appState.book.inlineImages[String(nextNum)]) nextNum++;
+      const key = String(nextNum);
+      const posSel = document.getElementById("select-book-quick-img-pos");
+      const sizeSel = document.getElementById("select-book-quick-img-size");
+      const placement = (posSel && posSel.value) || "right";
+      const sizeVal = (sizeSel && sizeSel.value) || "medium";
+      const sizeToken = sizeVal === "medium" ? "" : ` | ${sizeVal}`;
+
+      compressImageForBook(file, 850, 650, 0.88, (dataUrl) => {
+        appState.book.inlineImages[key] = {
+          id: key,
+          keyword: key,
+          name: file.name,
+          caption: "",
+          placement: placement,
+          dataUrl: dataUrl
+        };
+        renderBookInlineImagesList();
+        const textarea = document.getElementById("textarea-book-content");
+        if (textarea) {
+          const tagStr = `\n[IMG: ${key} | ${placement}${sizeToken}]\n`;
+          const start = textarea.selectionStart;
+          const end = textarea.selectionEnd;
+          const val = textarea.value;
+          if (typeof start === "number" && typeof end === "number") {
+            textarea.value = val.slice(0, start) + tagStr + val.slice(end);
+            textarea.selectionStart = textarea.selectionEnd = start + tagStr.length;
+          } else {
+            textarea.value += tagStr;
+          }
+          appState.book.rawBookContent = textarea.value;
+        }
+        saveSettingsToStorage(false);
+        renderDocument();
+        showToast(`📸 Photo added & placed (${placement})!`, "success");
+        inputBookQuickImgUpload.value = "";
+      });
+    });
+  }
 
   if (btnInsertImgTagPrompt) {
     btnInsertImgTagPrompt.addEventListener("click", () => {
@@ -10643,7 +11399,9 @@ function setupEventListeners() {
       if (!textarea) return;
       const existingKeys = Object.keys((appState.book && appState.book.inlineImages) || {});
       const nextId = existingKeys.length > 0 ? existingKeys[0] : "1";
-      const sampleTag = `\n[IMG: ${nextId} | चित्र 1.1: विवरण]\n`;
+      const posSel = document.getElementById("select-book-quick-img-pos");
+      const pos = (posSel && posSel.value) || "right";
+      const sampleTag = `\n[IMG: ${nextId} | ${pos}]\n`;
       const start = textarea.selectionStart;
       const end = textarea.selectionEnd;
       const val = textarea.value;
@@ -10678,8 +11436,13 @@ function setupEventListeners() {
         keyword = String(existingKeys.length + 1);
       }
       const caption = (inputBookInlineImgCaption ? inputBookInlineImgCaption.value : "").trim();
+      const radioAbove = document.getElementById("radio-book-img-above");
+      const radioLeft = document.getElementById("radio-book-img-left");
       const radioBeside = document.getElementById("radio-book-img-beside");
-      const placement = (radioBeside && radioBeside.checked) ? "beside" : "below";
+      const placement = (radioAbove && radioAbove.checked) ? "above"
+        : (radioLeft && radioLeft.checked) ? "left"
+          : (radioBeside && radioBeside.checked) ? "right"
+            : "below";
 
       compressImageForBook(file, 850, 650, 0.88, (dataUrl) => {
         appState.book.inlineImages[keyword] = {
