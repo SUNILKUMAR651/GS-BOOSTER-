@@ -1571,7 +1571,7 @@ function loadSavedSettings() {
         appState._layoutSchemaVersion = 2;
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-        } catch (_) {}
+        } catch (_) { }
       }
       updateSaveIndicatorUI(true);
       return true;
@@ -2511,7 +2511,7 @@ function normalizeDocxRelTarget(target) {
   let clean = String(target || "").replace(/\\/g, "/").replace(/^\/+/, "").replace(/^\.\//, "");
   try {
     clean = decodeURIComponent(clean);
-  } catch (_) {}
+  } catch (_) { }
   if (clean.startsWith("word/")) return clean;
   if (clean.startsWith("../")) clean = clean.slice(3);
   if (!clean.startsWith("word/")) clean = "word/" + clean;
@@ -3026,7 +3026,7 @@ async function convertMcqLanguageBatch(fromLang, toLang) {
 
     try {
       localStorage.setItem("gs_mcq_raw_content", translatedText);
-    } catch (e) {}
+    } catch (e) { }
 
     renderDocument();
     showToast(`✅ Successfully translated MCQs to ${toLang === "en" ? "English" : "हिन्दी"}!`, "success");
@@ -6908,13 +6908,25 @@ function createBookA4PageElement(pageChunk, pageNum, totalPages, isLastPage, all
   if (showChapterPill) {
     if (isHindiTheme) {
       const parts = String(appState.book.chapterTitle).split("|").map((s) => s.trim());
-      const chNum = parts.length >= 2 ? parts[0] : "01";
+      const badgeLabel = (appState.book.chapterBadgeLabel !== undefined && String(appState.book.chapterBadgeLabel).trim() !== "")
+        ? String(appState.book.chapterBadgeLabel).trim()
+        : "अध्याय";
+      const manualNum = (appState.book.chapterBadgeNum !== undefined && String(appState.book.chapterBadgeNum).trim() !== "")
+        ? String(appState.book.chapterBadgeNum).trim()
+        : "";
+      const chNum = manualNum || (parts.length >= 2 ? parts[0] : "01");
       const chTitle = parts.length >= 2 ? parts[1] : parts[0];
-      const chGenre = parts.length >= 3 ? parts[2] : "";
-      const chAuthor = parts.length >= 4 ? parts[3] : "";
+      const manualGenre = (appState.book.chapterGenre !== undefined && String(appState.book.chapterGenre).trim() !== "")
+        ? String(appState.book.chapterGenre).trim()
+        : "";
+      const chGenre = manualGenre || (parts.length >= 3 ? parts[2] : "");
+      const manualAuthor = (appState.book.chapterAuthor !== undefined && String(appState.book.chapterAuthor).trim() !== "")
+        ? String(appState.book.chapterAuthor).trim()
+        : "";
+      const chAuthor = manualAuthor || (parts.length >= 4 ? parts[3] : "");
       chapterBannerHtml = `
         <div class="book-hindi-chapter-banner">
-          <div class="book-hindi-ch-num"><span>अध्याय</span><span>${escapeHtml(chNum)}</span></div>
+          <div class="book-hindi-ch-num"><span>${escapeHtml(badgeLabel)}</span><span>${escapeHtml(chNum)}</span></div>
           <div class="book-hindi-ch-arrows">»</div>
           <div class="book-hindi-ch-title-wrap">${escapeHtml(chTitle)}</div>
           ${(chGenre || chAuthor) ? `
@@ -9360,6 +9372,10 @@ function syncInputsFromState() {
   setValue("input-book-batch", appState.book.batchTag || "BOARD 2024-25");
   setValue("input-book-subject", appState.book.subjectName || "Economics");
   setValue("input-book-chapter-title", appState.book.chapterTitle || "1. अर्थव्यवस्था एवं इसके विकास का इतिहास");
+  setValue("input-book-chapter-badge-label", appState.book.chapterBadgeLabel || "अध्याय");
+  setValue("input-book-chapter-badge-num", appState.book.chapterBadgeNum || "");
+  setValue("input-book-chapter-genre", appState.book.chapterGenre || "");
+  setValue("input-book-chapter-author", appState.book.chapterAuthor || "");
   setValue("input-book-header-bg", appState.book.headerBgColor || "#0b2545");
   setValue("input-book-header-bg-text", appState.book.headerBgColor || "#0b2545");
   setValue("select-book-outer-frame", appState.book.outerFrame || "single");
@@ -10468,32 +10484,6 @@ function setupEventListeners() {
         await preloadMcqImageDimensions(extracted.inlineImages);
         appState.mcq.inlineImages = extracted.inlineImages;
 
-        const start = typeof textareaMcq.selectionStart === "number" ? textareaMcq.selectionStart : textareaMcq.value.length;
-        const end = typeof textareaMcq.selectionEnd === "number" ? textareaMcq.selectionEnd : textareaMcq.value.length;
-        const curVal = textareaMcq.value || "";
-        const nextVal = curVal.slice(0, start) + extracted.text + curVal.slice(end);
-        textareaMcq.value = nextVal;
-        appState.mcq.rawMcqContent = nextVal;
-        renderAttachedImagesList();
-        renderDocument();
-        if (extracted.imageCount > 0) {
-          showToast(`📸 Pasted MCQ text & ${extracted.imageCount} embedded image(s)!`, "success");
-        }
-      } catch (pasteErr) {
-        console.warn("Rich paste fallback to plain text:", pasteErr);
-      }
-    });
-  }
-
-  // MCQ Word (.docx / .doc) and Text File Upload
-  const inputMcqUpload = document.getElementById("input-mcq-file-upload");
-  if (inputMcqUpload) {
-    inputMcqUpload.addEventListener("change", (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-
-      const fileName = file.name.toLowerCase();
-      if (fileName.endsWith(".docx") || fileName.endsWith(".doc")) {
         const reader = new FileReader();
         reader.onload = async (loadEvt) => {
           const arrayBuffer = loadEvt.target.result;
@@ -10523,12 +10513,12 @@ function setupEventListeners() {
               if (typeof mammoth.convertToHtml === "function") {
                 const convertOpts = (mammoth.images && typeof mammoth.images.imgElement === "function")
                   ? {
-                      convertImage: mammoth.images.imgElement((image) =>
-                        image.read("base64").then((base64Data) => ({
-                          src: `data:${image.contentType || "image/png"};base64,${base64Data}`
-                        }))
-                      )
-                    }
+                    convertImage: mammoth.images.imgElement((image) =>
+                      image.read("base64").then((base64Data) => ({
+                        src: `data:${image.contentType || "image/png"};base64,${base64Data}`
+                      }))
+                    )
+                  }
                   : undefined;
                 const htmlRes = await mammoth.convertToHtml({ arrayBuffer }, convertOpts);
                 const parsed = extractMcqFromDocxHtml(htmlRes.value || "", {});
@@ -11114,6 +11104,22 @@ function setupEventListeners() {
   bindBookInput("input-book-batch", "batchTag");
   bindBookInput("input-book-subject", "subjectName");
   bindBookInput("input-book-chapter-title", "chapterTitle");
+  bindBookInput("input-book-chapter-badge-label", "chapterBadgeLabel");
+  bindBookInput("input-book-chapter-badge-num", "chapterBadgeNum");
+  bindBookInput("input-book-chapter-genre", "chapterGenre");
+  bindBookInput("input-book-chapter-author", "chapterAuthor");
+
+  document.querySelectorAll("[data-badge-label]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      const lbl = e.currentTarget.dataset.badgeLabel || "अध्याय";
+      if (!appState.book) appState.book = {};
+      appState.book.chapterBadgeLabel = lbl;
+      setValue("input-book-chapter-badge-label", lbl);
+      saveSettingsToStorage(false);
+      renderDocument();
+      showToast(`🏷️ Badge Label set to "${lbl}"`, "success");
+    });
+  });
   bindBookInput("select-book-outer-frame", "outerFrame");
   bindBookInput("input-book-watermark-text", "watermarkText");
   bindBookInput("input-book-start-page", "startingPageNumber");
