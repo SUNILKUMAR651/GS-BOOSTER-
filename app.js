@@ -10484,6 +10484,32 @@ function setupEventListeners() {
         await preloadMcqImageDimensions(extracted.inlineImages);
         appState.mcq.inlineImages = extracted.inlineImages;
 
+        const start = typeof textareaMcq.selectionStart === "number" ? textareaMcq.selectionStart : textareaMcq.value.length;
+        const end = typeof textareaMcq.selectionEnd === "number" ? textareaMcq.selectionEnd : textareaMcq.value.length;
+        const curVal = textareaMcq.value || "";
+        const nextVal = curVal.slice(0, start) + extracted.text + curVal.slice(end);
+        textareaMcq.value = nextVal;
+        appState.mcq.rawMcqContent = nextVal;
+        renderAttachedImagesList();
+        renderDocument();
+        if (extracted.imageCount > 0) {
+          showToast(`📸 Pasted MCQ text & ${extracted.imageCount} embedded image(s)!`, "success");
+        }
+      } catch (pasteErr) {
+        console.warn("Rich paste fallback to plain text:", pasteErr);
+      }
+    });
+  }
+
+  // MCQ Word (.docx / .doc) and Text File Upload
+  const inputMcqUpload = document.getElementById("input-mcq-file-upload");
+  if (inputMcqUpload) {
+    inputMcqUpload.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const fileName = file.name.toLowerCase();
+      if (fileName.endsWith(".docx") || fileName.endsWith(".doc")) {
         const reader = new FileReader();
         reader.onload = async (loadEvt) => {
           const arrayBuffer = loadEvt.target.result;
@@ -10513,12 +10539,12 @@ function setupEventListeners() {
               if (typeof mammoth.convertToHtml === "function") {
                 const convertOpts = (mammoth.images && typeof mammoth.images.imgElement === "function")
                   ? {
-                    convertImage: mammoth.images.imgElement((image) =>
-                      image.read("base64").then((base64Data) => ({
-                        src: `data:${image.contentType || "image/png"};base64,${base64Data}`
-                      }))
-                    )
-                  }
+                      convertImage: mammoth.images.imgElement((image) =>
+                        image.read("base64").then((base64Data) => ({
+                          src: `data:${image.contentType || "image/png"};base64,${base64Data}`
+                        }))
+                      )
+                    }
                   : undefined;
                 const htmlRes = await mammoth.convertToHtml({ arrayBuffer }, convertOpts);
                 const parsed = extractMcqFromDocxHtml(htmlRes.value || "", {});
